@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FileText, Layers, MapPin, RefreshCw } from 'lucide-react';
-import type { PDFDocumentProxy } from 'pdfjs-dist';
+import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
 import { ensureLanguageFontsLoaded } from '@/lib/fontLoader';
 import {
   drawFooterOnCanvas,
@@ -117,27 +117,62 @@ function CroppedPdfThumbnail({
   label,
 }: CroppedPdfThumbnailProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const activeRenderTaskRef = useRef<{
+    task: RenderTask;
+    settled: Promise<void>;
+    cancelled: boolean;
+  } | null>(null);
+  const activeRenderIdRef = useRef(0);
   const [rendered, setRendered] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
+    const renderId = ++activeRenderIdRef.current;
+    const cancelEntry = (entry: { task: RenderTask; cancelled: boolean } | null) => {
+      if (!entry || entry.cancelled) return;
+      entry.cancelled = true;
+      try {
+        entry.task.cancel();
+      } catch {
+        // Ignore if the task already settled.
+      }
+    };
+
+    const previousRender = activeRenderTaskRef.current;
+    cancelEntry(previousRender);
+
     setRendered(false);
 
     if (!pdfPromise || cropBox.width <= 0 || cropBox.height <= 0) {
-      return;
+      return () => {
+        cancelled = true;
+      };
     }
 
     const renderCrop = async () => {
       try {
+        if (previousRender) {
+          await previousRender.settled;
+        }
+        if (cancelled || activeRenderIdRef.current !== renderId) return;
+
         const pdf = await pdfPromise;
-        if (!pdf || cancelled) return;
+        if (!pdf || cancelled || activeRenderIdRef.current !== renderId) return;
 
         const pageNumber = pageIndex + 1;
         if (pageNumber < 1 || pageNumber > pdf.numPages) return;
 
         const page = await pdf.getPage(pageNumber);
+        let renderCompleted = false;
         try {
-          if (cancelled || !canvasRef.current) return;
+          if (
+            cancelled ||
+            activeRenderIdRef.current !== renderId ||
+            !canvasRef.current
+          ) {
+            return;
+          }
+
           const canvas = canvasRef.current;
           const ctx = canvas.getContext('2d');
           if (!ctx) return;
@@ -161,22 +196,47 @@ function CroppedPdfThumbnail({
           ctx.fillStyle = '#FFFFFF';
           ctx.fillRect(0, 0, width, height);
 
-          await page.render({
+          const renderTask = page.render({
             canvas,
             viewport,
             transform: [1, 0, 0, 1, -left, -top],
-          }).promise;
+          });
+          const settled = renderTask.promise.then(
+            () => undefined,
+            () => undefined
+          );
+          activeRenderTaskRef.current = { task: renderTask, settled, cancelled: false };
 
-          if (!cancelled) {
+          try {
+            await renderTask.promise;
+            renderCompleted = true;
+          } finally {
+            if (activeRenderTaskRef.current?.task === renderTask) {
+              activeRenderTaskRef.current = null;
+            }
+          }
+
+          if (!cancelled && activeRenderIdRef.current === renderId) {
             setRendered(true);
           }
         } finally {
-          if (typeof page.cleanup === 'function') {
+          // Only clean up page resources when this render actually finished as the active task,
+          // never when aborted or superseded by an overlapping Strict Mode / mode-toggle render.
+          if (
+            renderCompleted &&
+            !cancelled &&
+            activeRenderIdRef.current === renderId &&
+            typeof page.cleanup === 'function'
+          ) {
             page.cleanup();
           }
         }
-      } catch {
-        if (!cancelled) {
+      } catch (err) {
+        const isCancelledError =
+          cancelled ||
+          activeRenderIdRef.current !== renderId ||
+          (err instanceof Error && err.name === 'RenderingCancelledException');
+        if (!isCancelledError) {
           setRendered(false);
         }
       }
@@ -186,6 +246,7 @@ function CroppedPdfThumbnail({
 
     return () => {
       cancelled = true;
+      cancelEntry(activeRenderTaskRef.current);
     };
   }, [pdfPromise, pageIndex, cropBox.x, cropBox.y, cropBox.width, cropBox.height]);
 

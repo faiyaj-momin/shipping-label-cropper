@@ -60,8 +60,12 @@ export function LabelCropperWorkspace({
   const fileNamesRef = useRef<Map<string, string>>(new Map());
   const shopNameInputRef = useRef<HTMLInputElement | null>(null);
   const uploadCounterRef = useRef(0);
+  const activeUploadsRef = useRef(0);
   const reparseSeqRef = useRef(0);
+  const sessionEpochRef = useRef(0);
   const prevMeeshoModeRef = useRef<MeeshoCropMode>(settings.meeshoMode);
+  const latestMeeshoModeRef = useRef<MeeshoCropMode>(settings.meeshoMode);
+  latestMeeshoModeRef.current = settings.meeshoMode;
 
   const [labels, setLabels] = useState<ParsedLabelPage[]>([]);
   const labelsRef = useRef<ParsedLabelPage[]>([]);
@@ -145,14 +149,10 @@ export function LabelCropperWorkspace({
     }
 
     const seq = ++reparseSeqRef.current;
+    const epoch = sessionEpochRef.current;
     const nextMode = settings.meeshoMode;
     setIsReparsing(true);
     setParseError(null);
-
-    const existingMessageIndexById = new Map<string, number>();
-    for (const label of currentLabels) {
-      existingMessageIndexById.set(label.id, label.messageIndex);
-    }
 
     const reparse = async () => {
       try {
@@ -168,22 +168,24 @@ export function LabelCropperWorkspace({
             fileId,
             nextMode
           );
-          if (seq !== reparseSeqRef.current) return;
+          if (seq !== reparseSeqRef.current || epoch !== sessionEpochRef.current) {
+            return;
+          }
 
-          reparsedByFile.set(
-            fileId,
-            parsedPages.map((page) => {
-              const prevIndex = existingMessageIndexById.get(page.id);
-              return prevIndex !== undefined
-                ? { ...page, messageIndex: prevIndex }
-                : page;
-            })
-          );
+          reparsedByFile.set(fileId, parsedPages);
         }
 
-        if (seq !== reparseSeqRef.current) return;
+        if (seq !== reparseSeqRef.current || epoch !== sessionEpochRef.current) {
+          return;
+        }
 
         setLabels((prev) => {
+          // Read messageIndex from latest state so shuffles/re-rolls during re-parse are preserved.
+          const latestMessageIndexById = new Map<string, number>();
+          for (const item of prev) {
+            latestMessageIndexById.set(item.id, item.messageIndex);
+          }
+
           const next: ParsedLabelPage[] = [];
           const emittedFileIds = new Set<string>();
           for (const item of prev) {
@@ -191,7 +193,14 @@ export function LabelCropperWorkspace({
             if (replacement) {
               if (!emittedFileIds.has(item.fileId)) {
                 emittedFileIds.add(item.fileId);
-                next.push(...replacement);
+                next.push(
+                  ...replacement.map((page) => {
+                    const prevIndex = latestMessageIndexById.get(page.id);
+                    return prevIndex !== undefined
+                      ? { ...page, messageIndex: prevIndex }
+                      : page;
+                  })
+                );
               }
             } else {
               next.push(item);
@@ -200,7 +209,7 @@ export function LabelCropperWorkspace({
           return next;
         });
       } catch (error) {
-        if (seq === reparseSeqRef.current) {
+        if (seq === reparseSeqRef.current && epoch === sessionEpochRef.current) {
           setParseError(
             error instanceof Error
               ? `Failed to re-crop Meesho PDFs: ${error.message}`
@@ -208,7 +217,7 @@ export function LabelCropperWorkspace({
           );
         }
       } finally {
-        if (seq === reparseSeqRef.current) {
+        if (seq === reparseSeqRef.current && epoch === sessionEpochRef.current) {
           setIsReparsing(false);
         }
       }
@@ -229,50 +238,140 @@ export function LabelCropperWorkspace({
 
   const handleFilesSelected = useCallback(
     async (files: File[]) => {
+      const startedEpoch = sessionEpochRef.current;
+      activeUploadsRef.current += 1;
       setIsParsing(true);
       setParseError(null);
       setExportError(null);
 
-      const newlyParsed: ParsedLabelPage[] = [];
+      interface PendingParsedFile {
+        fileId: string;
+        fileName: string;
+        buffer: ArrayBuffer;
+        modeUsed: MeeshoCropMode;
+        pages: ParsedLabelPage[];
+      }
+
+      const pendingFiles: PendingParsedFile[] = [];
       const failedFiles: string[] = [];
 
-      for (const file of files) {
-        const fileId = `file-${Date.now()}-${uploadCounterRef.current++}`;
-        try {
-          const buffer = await file.arrayBuffer();
-          const parsedPages = await parsePdfFile(
-            buffer.slice(0),
-            file.name,
-            fileId,
-            settings.meeshoMode
-          );
-          sourceFilesRef.current.set(fileId, buffer);
-          fileNamesRef.current.set(fileId, file.name);
-          newlyParsed.push(...parsedPages);
-        } catch {
-          failedFiles.push(file.name);
-        }
-      }
+      try {
+        for (const file of files) {
+          if (sessionEpochRef.current !== startedEpoch) return;
+          const fileId = `file-${Date.now()}-${uploadCounterRef.current++}`;
+          try {
+            const buffer = await file.arrayBuffer();
+            if (sessionEpochRef.current !== startedEpoch) return;
 
-      if (newlyParsed.length > 0) {
-        setLabels((prev) => [...prev, ...newlyParsed]);
-        setSourceSnapshot(new Map(sourceFilesRef.current));
-        if (settings.footerEnabled) {
-          void ensureLanguageFontsLoaded(
-            collectUniqueLanguages(newlyParsed, settings.languageMode)
-          );
-        }
-      }
+            let modeUsed = latestMeeshoModeRef.current;
+            let parsedPages = await parsePdfFile(
+              buffer.slice(0),
+              file.name,
+              fileId,
+              modeUsed
+            );
+            if (sessionEpochRef.current !== startedEpoch) return;
 
-      if (failedFiles.length > 0) {
-        setParseError(
-          `Could not read ${failedFiles.join(', ')}. Make sure it is a valid, unencrypted PDF.`
+            // If meeshoMode changed while parsing this file, re-parse before committing.
+            while (
+              parsedPages.some((page) => page.platform === 'meesho') &&
+              latestMeeshoModeRef.current !== modeUsed
+            ) {
+              modeUsed = latestMeeshoModeRef.current;
+              parsedPages = await parsePdfFile(
+                buffer.slice(0),
+                file.name,
+                fileId,
+                modeUsed
+              );
+              if (sessionEpochRef.current !== startedEpoch) return;
+            }
+
+            pendingFiles.push({
+              fileId,
+              fileName: file.name,
+              buffer,
+              modeUsed,
+              pages: parsedPages,
+            });
+          } catch {
+            if (sessionEpochRef.current !== startedEpoch) return;
+            failedFiles.push(file.name);
+          }
+        }
+
+        // Reconcile earlier files in a multi-file batch if meeshoMode toggled while later files parsed.
+        let needsReconcile = pendingFiles.some(
+          (entry) =>
+            entry.pages.some((page) => page.platform === 'meesho') &&
+            entry.modeUsed !== latestMeeshoModeRef.current
         );
-      }
+        while (needsReconcile) {
+          const targetMode = latestMeeshoModeRef.current;
+          for (const entry of pendingFiles) {
+            if (
+              entry.pages.some((page) => page.platform === 'meesho') &&
+              entry.modeUsed !== targetMode
+            ) {
+              try {
+                const reparsed = await parsePdfFile(
+                  entry.buffer.slice(0),
+                  entry.fileName,
+                  entry.fileId,
+                  targetMode
+                );
+                if (sessionEpochRef.current !== startedEpoch) return;
+                entry.modeUsed = targetMode;
+                entry.pages = reparsed;
+              } catch {
+                if (sessionEpochRef.current !== startedEpoch) return;
+                failedFiles.push(entry.fileName);
+                entry.pages = [];
+              }
+            }
+          }
+          needsReconcile = pendingFiles.some(
+            (entry) =>
+              entry.pages.some((page) => page.platform === 'meesho') &&
+              entry.modeUsed !== latestMeeshoModeRef.current
+          );
+        }
 
-      setIsParsing(false);
+        if (sessionEpochRef.current !== startedEpoch) return;
+
+        const newlyParsed: ParsedLabelPage[] = [];
+        for (const entry of pendingFiles) {
+          if (entry.pages.length === 0) continue;
+          sourceFilesRef.current.set(entry.fileId, entry.buffer);
+          fileNamesRef.current.set(entry.fileId, entry.fileName);
+          newlyParsed.push(...entry.pages);
+        }
+
+        if (newlyParsed.length > 0) {
+          setLabels((prev) => [...prev, ...newlyParsed]);
+          setSourceSnapshot(new Map(sourceFilesRef.current));
+          if (settings.footerEnabled) {
+            void ensureLanguageFontsLoaded(
+              collectUniqueLanguages(newlyParsed, settings.languageMode)
+            );
+          }
+        }
+
+        if (failedFiles.length > 0) {
+          setParseError(
+            `Could not read ${failedFiles.join(', ')}. Make sure it is a valid, unencrypted PDF.`
+          );
+        }
+      } finally {
+        if (sessionEpochRef.current === startedEpoch) {
+          activeUploadsRef.current = Math.max(0, activeUploadsRef.current - 1);
+          if (activeUploadsRef.current === 0) {
+            setIsParsing(false);
+          }
+        }
+      }
     },
-    [settings.footerEnabled, settings.languageMode, settings.meeshoMode]
+    [settings.footerEnabled, settings.languageMode]
   );
 
   const handleRerollMessage = useCallback(
@@ -310,7 +409,9 @@ export function LabelCropperWorkspace({
   }, [settings.languageMode]);
 
   const handleClearAll = useCallback(() => {
+    sessionEpochRef.current += 1;
     reparseSeqRef.current += 1;
+    activeUploadsRef.current = 0;
     sourceFilesRef.current.clear();
     fileNamesRef.current.clear();
     setSourceSnapshot(new Map());
@@ -318,6 +419,7 @@ export function LabelCropperWorkspace({
     setParseError(null);
     setExportError(null);
     setExportAttempted(false);
+    setIsParsing(false);
     setIsReparsing(false);
   }, []);
 
