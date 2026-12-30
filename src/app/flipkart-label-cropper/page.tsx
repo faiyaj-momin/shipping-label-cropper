@@ -22,7 +22,7 @@ export const metadata = buildPageMetadata({
 
 const FLIPKART_FEATURES = [
   'Centered top shipping label cropping tuned for E-Kart Logistics A4 PDFs',
-  'Stops cleanly before FMPC, packaging disclaimer, and invoice sections',
+  'Crops the centered top Shipping Label through Not for Resale / Printed at—keeping FMPC barcode, Sold By, and SKU ID table intact while removing the Tax Invoice below',
   'Automatic IN-XX state code extraction for 12-language thank-you footers',
   'Vector-sharp PDF embedding so barcodes stay scannable on 203 DPI thermal printers',
   'Multi-SKU priority sorting and bottom-left SKU margin stamps',
@@ -55,7 +55,7 @@ const FLIPKART_HIGHLIGHTS = [
   {
     title: 'E-Kart Logistics Centered Top Label Crop',
     description:
-      'Flipkart A4 PDFs place the shipping label centered near the top above tax invoice and packaging disclaimer blocks. Dynamic anchor detection stops cleanly before FMPC, Sold By, and footer boilerplate.',
+      'Flipkart A4 PDFs place the centered Shipping Label in the upper half above the full-width Tax Invoice. Dynamic anchor detection crops down through Not for Resale and Printed at—keeping the FMPC barcode, Sold By details, and SKU ID table intact—while removing the Tax Invoice section below.',
   },
   {
     title: 'IN-XX State-Code Regional Footers',
@@ -71,9 +71,9 @@ const FLIPKART_HIGHLIGHTS = [
 
 const FLIPKART_FAQS = [
   {
-    question: 'Does it trim off the Flipkart invoice and packaging instructions automatically?',
+    question: 'Does it remove the Flipkart Tax Invoice section automatically?',
     answer:
-      'Yes. Flipkart page parsing anchors around the shipping label boundary and stops before FMPC, packaging notice, and invoice sections so only the centered E-Kart shipping label is placed onto the 4×6 page.',
+      'Yes. Flipkart page parsing isolates content above the Tax Invoice heading and anchors the bottom edge just below Not for Resale / Printed at—keeping the centered E-Kart shipping label, FMPC barcode, Sold By, and SKU ID table intact while removing the full-width Tax Invoice section below.',
   },
   {
     question: 'How does it detect customer states on Flipkart labels?',
