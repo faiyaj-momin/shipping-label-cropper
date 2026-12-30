@@ -569,4 +569,37 @@ describe('footerCanvas', () => {
       });
     }
   });
+
+  it('scales typography cleanly across sm, md, and lg fontSize presets', () => {
+    const captureTitleFontPx = (fontSize: 'sm' | 'md' | 'lg'): number => {
+      const canvas = document.createElement('canvas');
+      const { ctx, ops } = createMockContext(10);
+      vi.spyOn(canvas, 'getContext').mockReturnValue(ctx);
+
+      drawFooterOnCanvas(canvas, {
+        shopName: 'Vistara Textile',
+        rating: 4.3,
+        showRating: true,
+        style: 'thermal-bw',
+        fontSize,
+        language: 'en',
+        messageIndex: 0,
+        platform: 'meesho',
+      });
+
+      const shopTextCall = ops.texts.find((t) => t.text === 'VISTARA TEXTILE');
+      const match = shopTextCall?.font.match(/(\d+)px/);
+      return match ? Number(match[1]) : 0;
+    };
+
+    const smPx = captureTitleFontPx('sm');
+    const mdPx = captureTitleFontPx('md');
+    const lgPx = captureTitleFontPx('lg');
+
+    expect(smPx).toBe(18);
+    expect(mdPx).toBe(21);
+    expect(lgPx).toBe(25);
+    expect(smPx).toBeLessThan(mdPx);
+    expect(mdPx).toBeLessThan(lgPx);
+  });
 });

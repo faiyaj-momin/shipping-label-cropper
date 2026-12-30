@@ -232,6 +232,15 @@ describe('LabelCropperWorkspace', () => {
     fireEvent.click(colorRadio);
     expect(colorRadio).toBeChecked();
 
+    const smFontRadio = screen.getByRole('radio', { name: /^sm\b/i });
+    const mdFontRadio = screen.getByRole('radio', { name: /^md\b/i });
+    const lgFontRadio = screen.getByRole('radio', { name: /^lg\b/i });
+    expect(mdFontRadio).toBeChecked();
+    fireEvent.click(lgFontRadio);
+    expect(lgFontRadio).toBeChecked();
+    fireEvent.click(smFontRadio);
+    expect(smFontRadio).toBeChecked();
+
     const langSelect = screen.getByLabelText(/language mode/i) as HTMLSelectElement;
     expect(langSelect.value).toBe('auto');
     fireEvent.change(langSelect, { target: { value: 'hi' } });
@@ -242,6 +251,7 @@ describe('LabelCropperWorkspace', () => {
       meeshoMode: 'label-only',
       sortMode: 'original',
       footerStyle: 'color',
+      footerFontSize: 'sm',
       languageMode: 'hi',
       shopName: '',
     });

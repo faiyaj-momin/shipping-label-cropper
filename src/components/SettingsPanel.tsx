@@ -10,7 +10,14 @@ import {
   Star,
 } from 'lucide-react';
 import { getAllLanguages, resolveLanguageForState } from '@/lib/stateLanguage';
-import type { CropSettings, FooterStyle, MeeshoCropMode, Platform, SortMode } from '@/types/label';
+import type {
+  CropSettings,
+  FooterFontSize,
+  FooterStyle,
+  MeeshoCropMode,
+  Platform,
+  SortMode,
+} from '@/types/label';
 import { FooterCanvasPreview } from './LabelPreviewGrid';
 
 export interface SettingsPanelProps {
@@ -63,6 +70,16 @@ const FOOTER_STYLE_OPTIONS: Array<{
     title: 'Color',
     hint: 'Warm badge for inkjet / laser',
   },
+];
+
+const FOOTER_FONT_SIZE_OPTIONS: Array<{
+  value: FooterFontSize;
+  label: string;
+  hint: string;
+}> = [
+  { value: 'sm', label: 'SM', hint: 'Compact' },
+  { value: 'md', label: 'MD', hint: 'Default' },
+  { value: 'lg', label: 'LG', hint: 'Larger' },
 ];
 
 function shortLanguageLabel(fullLabel: string): string {
@@ -328,6 +345,47 @@ export function SettingsPanel({
               </div>
             </fieldset>
 
+            {/* Footer Font Size */}
+            <fieldset className="space-y-1.5">
+              <legend className="text-xs font-semibold text-slate-800">
+                Footer Font Size
+              </legend>
+              <div className="grid grid-cols-3 gap-2">
+                {FOOTER_FONT_SIZE_OPTIONS.map((option) => {
+                  const selected = settings.footerFontSize === option.value;
+                  return (
+                    <label
+                      key={option.value}
+                      className={[
+                        'flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs transition-colors focus-within:ring-2 focus-within:ring-slate-900/30',
+                        selected
+                          ? 'border-slate-900 bg-slate-900 font-bold text-white'
+                          : 'border-slate-200 bg-slate-50/70 font-semibold text-slate-800 hover:border-slate-300',
+                      ].join(' ')}
+                    >
+                      <input
+                        type="radio"
+                        name="footerFontSize"
+                        value={option.value}
+                        checked={selected}
+                        onChange={() => onUpdateSetting('footerFontSize', option.value)}
+                        className="sr-only"
+                      />
+                      <span>{option.label}</span>
+                      <span
+                        className={[
+                          'text-[10px] font-normal',
+                          selected ? 'text-slate-300' : 'text-slate-500',
+                        ].join(' ')}
+                      >
+                        {option.hint}
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+
             {/* Star Rating */}
             <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/60 p-3">
               <div className="flex items-center justify-between gap-2">
@@ -459,6 +517,7 @@ export function SettingsPanel({
                   rating={settings.rating}
                   showRating={settings.showRating}
                   style={settings.footerStyle}
+                  fontSize={settings.footerFontSize}
                   language={previewLanguage}
                   messageIndex={previewMessageIndex}
                   platform={previewPlatform}

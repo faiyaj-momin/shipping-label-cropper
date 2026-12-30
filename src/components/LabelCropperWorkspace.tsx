@@ -463,6 +463,7 @@ export function LabelCropperWorkspace({
           rating: settings.rating,
           showRating: settings.showRating,
           style: settings.footerStyle,
+          fontSize: settings.footerFontSize,
           language,
           messageIndex: label.messageIndex,
           platform: label.platform,

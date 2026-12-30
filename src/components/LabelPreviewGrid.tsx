@@ -19,6 +19,7 @@ import { getAllLanguages, resolveLanguageForState } from '@/lib/stateLanguage';
 import type {
   CropBox,
   CropSettings,
+  FooterFontSize,
   FooterStyle,
   LanguageCode,
   ParsedLabelPage,
@@ -30,6 +31,7 @@ export interface FooterCanvasPreviewProps {
   rating: number;
   showRating: boolean;
   style: FooterStyle;
+  fontSize?: FooterFontSize;
   language: LanguageCode;
   messageIndex: number;
   platform: Platform;
@@ -46,6 +48,7 @@ export function FooterCanvasPreview({
   rating,
   showRating,
   style,
+  fontSize = 'md',
   language,
   messageIndex,
   platform,
@@ -74,6 +77,7 @@ export function FooterCanvasPreview({
           rating,
           showRating,
           style,
+          fontSize,
           language,
           messageIndex,
           platform,
@@ -88,7 +92,7 @@ export function FooterCanvasPreview({
     return () => {
       cancelled = true;
     };
-  }, [shopName, rating, showRating, style, language, messageIndex, platform]);
+  }, [shopName, rating, showRating, style, fontSize, language, messageIndex, platform]);
 
   return (
     <canvas
@@ -459,6 +463,7 @@ export function LabelPreviewGrid({
                       rating={settings.rating}
                       showRating={settings.showRating}
                       style={settings.footerStyle}
+                      fontSize={settings.footerFontSize}
                       language={resolvedLang}
                       messageIndex={label.messageIndex}
                       platform={label.platform}

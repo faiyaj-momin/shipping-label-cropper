@@ -1,5 +1,10 @@
 import { formatRatingMessage } from '@/lib/stateLanguage';
-import type { FooterStyle, LanguageCode, Platform } from '@/types/label';
+import type {
+  FooterFontSize,
+  FooterStyle,
+  LanguageCode,
+  Platform,
+} from '@/types/label';
 
 export const FOOTER_WIDTH_PX = 1150;
 export const FOOTER_HEIGHT_PX = 336;
@@ -9,10 +14,95 @@ export interface FooterRenderOptions {
   rating: number;
   showRating: boolean;
   style: FooterStyle;
+  fontSize?: FooterFontSize;
   language: LanguageCode;
   messageIndex: number;
   platform: Platform;
 }
+
+interface FooterTypographyPreset {
+  shopPreferredPx: number;
+  shopMinPx: number;
+  bannerPreferredPx: number;
+  bannerMinPx: number;
+  ctaWithRating: Array<{ fontSize: number; lineHeight: number }>;
+  ctaWithoutRating: Array<{ fontSize: number; lineHeight: number }>;
+  scorePx: number;
+  starOuterR: number;
+  starInnerR: number;
+  starSpacing: number;
+  closingPreferredPx: number;
+  closingMinPx: number;
+}
+
+const FOOTER_FONT_PRESETS: Record<FooterFontSize, FooterTypographyPreset> = {
+  sm: {
+    shopPreferredPx: 18,
+    shopMinPx: 13,
+    bannerPreferredPx: 22,
+    bannerMinPx: 16,
+    ctaWithRating: [
+      { fontSize: 20, lineHeight: 27 },
+      { fontSize: 17, lineHeight: 22 },
+      { fontSize: 15, lineHeight: 20 },
+    ],
+    ctaWithoutRating: [
+      { fontSize: 22, lineHeight: 30 },
+      { fontSize: 19, lineHeight: 25 },
+      { fontSize: 17, lineHeight: 22 },
+    ],
+    scorePx: 21,
+    starOuterR: 14,
+    starInnerR: 6,
+    starSpacing: 34,
+    closingPreferredPx: 16,
+    closingMinPx: 12,
+  },
+  md: {
+    shopPreferredPx: 21,
+    shopMinPx: 15,
+    bannerPreferredPx: 26,
+    bannerMinPx: 18,
+    ctaWithRating: [
+      { fontSize: 23, lineHeight: 31 },
+      { fontSize: 19, lineHeight: 25 },
+      { fontSize: 17, lineHeight: 22 },
+    ],
+    ctaWithoutRating: [
+      { fontSize: 26, lineHeight: 35 },
+      { fontSize: 22, lineHeight: 29 },
+      { fontSize: 19, lineHeight: 25 },
+    ],
+    scorePx: 24,
+    starOuterR: 16,
+    starInnerR: 7,
+    starSpacing: 38,
+    closingPreferredPx: 18,
+    closingMinPx: 13,
+  },
+  lg: {
+    shopPreferredPx: 25,
+    shopMinPx: 17,
+    bannerPreferredPx: 30,
+    bannerMinPx: 20,
+    ctaWithRating: [
+      { fontSize: 27, lineHeight: 35 },
+      { fontSize: 22, lineHeight: 28 },
+      { fontSize: 19, lineHeight: 24 },
+    ],
+    ctaWithoutRating: [
+      { fontSize: 30, lineHeight: 39 },
+      { fontSize: 25, lineHeight: 32 },
+      { fontSize: 21, lineHeight: 27 },
+    ],
+    scorePx: 27,
+    starOuterR: 17,
+    starInnerR: 7.5,
+    starSpacing: 40,
+    closingPreferredPx: 21,
+    closingMinPx: 15,
+  },
+};
 
 interface FooterPalette {
   background: string;
@@ -407,18 +497,19 @@ function drawRatingRow(
   centerY: number,
   rating: number,
   fontStack: string,
-  palette: FooterPalette
+  palette: FooterPalette,
+  preset: FooterTypographyPreset
 ): void {
   const clampedRating = Number.isFinite(rating) ? Math.min(5, Math.max(0, rating)) : 0;
   const scoreLabel = `| ${clampedRating.toFixed(1)} / 5`;
-  const scoreFont = `700 24px ${fontStack}`;
+  const scoreFont = `700 ${preset.scorePx}px ${fontStack}`;
   ctx.font = scoreFont;
   const scoreWidth = ctx.measureText(scoreLabel).width;
 
   const starCount = 5;
-  const outerR = 16;
-  const innerR = 7;
-  const starSpacing = 38;
+  const outerR = preset.starOuterR;
+  const innerR = preset.starInnerR;
+  const starSpacing = preset.starSpacing;
   const starsWidth = (starCount - 1) * starSpacing + outerR * 2;
   const clusterGap = 16;
   const totalWidth = starsWidth + clusterGap + scoreWidth;
@@ -486,6 +577,7 @@ export function drawFooterOnCanvas(
   }
 
   const palette = PALETTES[options.style];
+  const preset = FOOTER_FONT_PRESETS[options.fontSize ?? 'md'] ?? FOOTER_FONT_PRESETS.md;
   const message = formatRatingMessage(
     options.language,
     options.messageIndex,
@@ -503,8 +595,16 @@ export function drawFooterOnCanvas(
   // 2. Uppercase shop name flanked by horizontal divider rules
   const trimmedShopName = options.shopName.trim().toUpperCase();
   const shopFitted = trimmedShopName
-    ? fitFontSize(ctx, trimmedShopName, 700, fontStack, 21, 15, 680)
-    : { font: `700 21px ${fontStack}`, width: 0 };
+    ? fitFontSize(
+        ctx,
+        trimmedShopName,
+        700,
+        fontStack,
+        preset.shopPreferredPx,
+        preset.shopMinPx,
+        680
+      )
+    : { font: `700 ${preset.shopPreferredPx}px ${fontStack}`, width: 0 };
   drawHorizontalDividerRow(
     ctx,
     56,
@@ -526,13 +626,13 @@ export function drawFooterOnCanvas(
     message.thankYouTitle,
     700,
     fontStack,
-    26,
-    18,
-    790
+    preset.bannerPreferredPx,
+    preset.bannerMinPx,
+    820
   );
   const notchDepth = options.style === 'thermal-bw' ? 14 : 0;
   const bannerPadX = 36 + notchDepth;
-  const bannerWidth = Math.min(920, bannerFitted.width + bannerPadX * 2);
+  const bannerWidth = Math.min(960, bannerFitted.width + bannerPadX * 2);
   const bannerX = CENTER_X - bannerWidth / 2;
 
   if (options.style === 'thermal-bw') {
@@ -554,16 +654,8 @@ export function drawFooterOnCanvas(
   // 4. Wrapped localized rating CTA (auto-shrinking when >2 lines so nothing clips)
   const ctaAreaCenterY = options.showRating ? 181 : 211;
   const ctaCandidates = options.showRating
-    ? [
-        { fontSize: 23, lineHeight: 31 },
-        { fontSize: 19, lineHeight: 25 },
-        { fontSize: 17, lineHeight: 22 },
-      ]
-    : [
-        { fontSize: 26, lineHeight: 35 },
-        { fontSize: 22, lineHeight: 29 },
-        { fontSize: 19, lineHeight: 25 },
-      ];
+    ? preset.ctaWithRating
+    : preset.ctaWithoutRating;
   const ctaFitted = fitCtaLines(ctx, message.cta, fontStack, ctaCandidates);
   ctx.font = ctaFitted.font;
   ctx.fillStyle = palette.ctaText;
@@ -578,11 +670,19 @@ export function drawFooterOnCanvas(
 
   // 5. Optional 5-star rating vector paths + numeric score
   if (options.showRating) {
-    drawRatingRow(ctx, 254, options.rating, fontStack, palette);
+    drawRatingRow(ctx, 254, options.rating, fontStack, palette, preset);
   }
 
   // 6. Closing line flanked by horizontal divider rules
-  const closingFitted = fitFontSize(ctx, message.closingLine, 600, fontStack, 18, 13, 760);
+  const closingFitted = fitFontSize(
+    ctx,
+    message.closingLine,
+    600,
+    fontStack,
+    preset.closingPreferredPx,
+    preset.closingMinPx,
+    780
+  );
   drawHorizontalDividerRow(
     ctx,
     306,

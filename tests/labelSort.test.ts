@@ -38,6 +38,7 @@ function makeSettings(overrides: Partial<CropSettings> = {}): CropSettings {
     rating: 5,
     showRating: true,
     footerStyle: 'thermal-bw',
+    footerFontSize: 'md',
     languageMode: 'auto',
     ...overrides,
   };

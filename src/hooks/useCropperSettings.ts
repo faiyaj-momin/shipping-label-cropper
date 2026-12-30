@@ -5,6 +5,7 @@ import { validateCropSettings, type CropSettingsValidationResult } from '@/lib/l
 import { getAllLanguages } from '@/lib/stateLanguage';
 import type {
   CropSettings,
+  FooterFontSize,
   FooterStyle,
   LanguageCode,
   MeeshoCropMode,
@@ -22,12 +23,14 @@ export const DEFAULT_CROP_SETTINGS: CropSettings = {
   rating: 4.3,
   showRating: true,
   footerStyle: 'thermal-bw',
+  footerFontSize: 'md',
   languageMode: 'auto',
 };
 
 const VALID_MEESHO_MODES = new Set<MeeshoCropMode>(['label-invoice', 'label-only']);
 const VALID_SORT_MODES = new Set<SortMode>(['sku-asc', 'sku-desc', 'original']);
 const VALID_FOOTER_STYLES = new Set<FooterStyle>(['thermal-bw', 'color']);
+const VALID_FOOTER_FONT_SIZES = new Set<FooterFontSize>(['sm', 'md', 'lg']);
 const VALID_LANGUAGE_CODES = new Set<LanguageCode>(
   getAllLanguages().map((lang) => lang.code)
 );
@@ -56,6 +59,12 @@ function sanitizeSettings(raw: unknown): CropSettings {
     VALID_FOOTER_STYLES.has(candidate.footerStyle as FooterStyle)
       ? (candidate.footerStyle as FooterStyle)
       : DEFAULT_CROP_SETTINGS.footerStyle;
+
+  const footerFontSize: FooterFontSize =
+    typeof candidate.footerFontSize === 'string' &&
+    VALID_FOOTER_FONT_SIZES.has(candidate.footerFontSize as FooterFontSize)
+      ? (candidate.footerFontSize as FooterFontSize)
+      : DEFAULT_CROP_SETTINGS.footerFontSize;
 
   const languageMode: LanguageCode | 'auto' =
     candidate.languageMode === 'auto' ||
@@ -90,6 +99,7 @@ function sanitizeSettings(raw: unknown): CropSettings {
         ? candidate.showRating
         : DEFAULT_CROP_SETTINGS.showRating,
     footerStyle,
+    footerFontSize,
     languageMode,
   };
 }

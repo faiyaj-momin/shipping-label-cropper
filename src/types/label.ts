@@ -59,6 +59,8 @@ export type SortMode = 'sku-asc' | 'sku-desc' | 'original';
 
 export type FooterStyle = 'thermal-bw' | 'color';
 
+export type FooterFontSize = 'sm' | 'md' | 'lg';
+
 export interface CropSettings {
   meeshoMode: MeeshoCropMode;
   sortMode: SortMode;
@@ -68,6 +70,7 @@ export interface CropSettings {
   rating: number;
   showRating: boolean;
   footerStyle: FooterStyle;
+  footerFontSize: FooterFontSize;
   languageMode: LanguageCode | 'auto';
 }
 
