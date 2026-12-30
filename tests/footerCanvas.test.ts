@@ -141,6 +141,19 @@ function createMockContext(charWidth = 10): {
 describe('fontLoader', () => {
   const originalFonts = Object.getOwnPropertyDescriptor(document, 'fonts');
 
+  function autoDispatchStylesheetEvent(eventType: 'load' | 'error' = 'load') {
+    const origAppendChild = document.head.appendChild.bind(document.head);
+    return vi.spyOn(document.head, 'appendChild').mockImplementation((node: Node) => {
+      const appended = origAppendChild(node);
+      if (node instanceof HTMLLinkElement && node.hasAttribute('data-indic-font')) {
+        queueMicrotask(() => {
+          node.dispatchEvent(new Event(eventType));
+        });
+      }
+      return appended;
+    });
+  }
+
   beforeEach(() => {
     document.head.querySelectorAll('link[data-indic-font]').forEach((el) => el.remove());
   });
@@ -155,11 +168,19 @@ describe('fontLoader', () => {
     }
   });
 
-  it('injects deduplicated Google Fonts links only for requested families and awaits document.fonts.load', async () => {
+  it('injects deduplicated Google Fonts links only for requested families and preloads 700/600 with Indic sample text', async () => {
+    autoDispatchStylesheetEvent('load');
     const loadMock = vi.fn().mockResolvedValue([]);
+    let readyAccessed = false;
     Object.defineProperty(document, 'fonts', {
       configurable: true,
-      value: { load: loadMock },
+      value: {
+        load: loadMock,
+        get ready() {
+          readyAccessed = true;
+          return Promise.resolve();
+        },
+      },
     });
 
     await ensureLanguageFontsLoaded(['bn', 'ta', 'bn', 'as']);
@@ -179,22 +200,112 @@ describe('fontLoader', () => {
       expect(link.getAttribute('rel')).toBe('stylesheet');
     }
 
-    expect(loadMock).toHaveBeenCalledWith('700 28px "Noto Sans Bengali"');
-    expect(loadMock).toHaveBeenCalledWith('400 24px "Noto Sans Bengali"');
-    expect(loadMock).toHaveBeenCalledWith('700 28px "Noto Sans Tamil"');
-    expect(loadMock).toHaveBeenCalledWith('400 24px "Noto Sans Tamil"');
-    expect(loadMock).toHaveBeenCalledTimes(4);
+    const bnTitle = formatRatingMessage('bn', 0, 'meesho').thankYouTitle;
+    const asTitle = formatRatingMessage('as', 0, 'meesho').thankYouTitle;
+    const expectedBengaliSample = `${bnTitle} ${asTitle}`;
+    const expectedTamilSample = formatRatingMessage('ta', 0, 'meesho').thankYouTitle;
 
-    // Second call must not inject duplicate <link> elements
+    expect(loadMock).toHaveBeenCalledWith(
+      '700 28px "Noto Sans Bengali"',
+      expectedBengaliSample
+    );
+    expect(loadMock).toHaveBeenCalledWith(
+      '600 24px "Noto Sans Bengali"',
+      expectedBengaliSample
+    );
+    expect(loadMock).toHaveBeenCalledWith(
+      '700 28px "Noto Sans Tamil"',
+      expectedTamilSample
+    );
+    expect(loadMock).toHaveBeenCalledWith(
+      '600 24px "Noto Sans Tamil"',
+      expectedTamilSample
+    );
+    expect(loadMock).toHaveBeenCalledTimes(4);
+    expect(readyAccessed).toBe(true);
+
+    // Non-Latin glyphs must be present for Indic families
+    expect(/[\u0980-\u09FF]/.test(expectedBengaliSample)).toBe(true);
+    expect(/[\u0B80-\u0BFF]/.test(expectedTamilSample)).toBe(true);
+
+    // Second call must not inject duplicate <link> elements or hang on already-loaded links
     await ensureLanguageFontsLoaded(['bn', 'ta']);
     expect(document.head.querySelectorAll('link[data-indic-font]')).toHaveLength(2);
   });
 
+  it('waits for injected <link> load event before calling document.fonts.load', async () => {
+    const loadMock = vi.fn().mockResolvedValue([]);
+    Object.defineProperty(document, 'fonts', {
+      configurable: true,
+      value: { load: loadMock, ready: Promise.resolve() },
+    });
+
+    const promise = ensureLanguageFontsLoaded(['bn'], 1000);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    const link = document.head.querySelector('link[data-indic-font="Noto Sans Bengali"]');
+    expect(link).not.toBeNull();
+    expect(loadMock).not.toHaveBeenCalled();
+
+    link!.dispatchEvent(new Event('load'));
+    await promise;
+
+    const bnSample = formatRatingMessage('bn', 0, 'meesho').thankYouTitle;
+    expect(loadMock).toHaveBeenCalledWith('700 28px "Noto Sans Bengali"', bnSample);
+    expect(loadMock).toHaveBeenCalledWith('600 24px "Noto Sans Bengali"', bnSample);
+  });
+
+  it('resolves cleanly without calling document.fonts.load when stylesheet fails with error', async () => {
+    autoDispatchStylesheetEvent('error');
+    const loadMock = vi.fn().mockResolvedValue([]);
+    Object.defineProperty(document, 'fonts', {
+      configurable: true,
+      value: { load: loadMock, ready: Promise.resolve() },
+    });
+
+    await expect(ensureLanguageFontsLoaded(['or'])).resolves.toBeUndefined();
+    expect(loadMock).not.toHaveBeenCalled();
+
+    // Repeated call against the failed link resolves immediately instead of waiting for timeoutMs
+    const start = Date.now();
+    await expect(ensureLanguageFontsLoaded(['or'], 500)).resolves.toBeUndefined();
+    expect(Date.now() - start).toBeLessThan(200);
+  });
+
+  it('uses pre-existing loaded stylesheet immediately without hanging', async () => {
+    const existingLink = document.createElement('link');
+    existingLink.rel = 'stylesheet';
+    existingLink.setAttribute('data-indic-font', 'Noto Sans Gujarati');
+    existingLink.href =
+      'https://fonts.googleapis.com/css2?family=Noto+Sans+Gujarati:wght@400;600;700&display=swap';
+    Object.defineProperty(existingLink, 'sheet', {
+      configurable: true,
+      value: {},
+    });
+    document.head.appendChild(existingLink);
+
+    const loadMock = vi.fn().mockResolvedValue([]);
+    Object.defineProperty(document, 'fonts', {
+      configurable: true,
+      value: { load: loadMock, ready: Promise.resolve() },
+    });
+
+    const start = Date.now();
+    await ensureLanguageFontsLoaded(['gu'], 1000);
+    expect(Date.now() - start).toBeLessThan(200);
+
+    const guSample = formatRatingMessage('gu', 0, 'meesho').thankYouTitle;
+    expect(loadMock).toHaveBeenCalledWith('700 28px "Noto Sans Gujarati"', guSample);
+    expect(loadMock).toHaveBeenCalledWith('600 24px "Noto Sans Gujarati"', guSample);
+  });
+
   it('resolves cleanly when document.fonts.load rejects', async () => {
+    autoDispatchStylesheetEvent('load');
     const loadMock = vi.fn().mockRejectedValue(new Error('Network offline'));
     Object.defineProperty(document, 'fonts', {
       configurable: true,
-      value: { load: loadMock },
+      value: { load: loadMock, ready: Promise.resolve() },
     });
 
     await expect(ensureLanguageFontsLoaded(['hi', 'mr'])).resolves.toBeUndefined();
@@ -204,18 +315,31 @@ describe('fontLoader', () => {
     ).not.toBeNull();
   });
 
-  it('resolves cleanly when document.fonts.load exceeds timeoutMs', async () => {
-    const neverResolves = new Promise<FontFace[]>(() => {});
-    const loadMock = vi.fn().mockReturnValue(neverResolves);
+  it('resolves cleanly when stylesheet load or document.fonts.load exceeds timeoutMs', async () => {
+    // 1. Stalled stylesheet never fires load/error
+    const stalledLoadMock = vi.fn().mockResolvedValue([]);
     Object.defineProperty(document, 'fonts', {
       configurable: true,
-      value: { load: loadMock },
+      value: { load: stalledLoadMock, ready: Promise.resolve() },
     });
 
-    const start = Date.now();
+    const startSheet = Date.now();
+    await expect(ensureLanguageFontsLoaded(['ml'], 20)).resolves.toBeUndefined();
+    expect(Date.now() - startSheet).toBeLessThan(500);
+    expect(stalledLoadMock).not.toHaveBeenCalled();
+
+    // 2. Stylesheet loads, then document.fonts.load hangs past shared deadline
+    autoDispatchStylesheetEvent('load');
+    const neverResolves = new Promise<FontFace[]>(() => {});
+    const hangingLoadMock = vi.fn().mockReturnValue(neverResolves);
+    Object.defineProperty(document, 'fonts', {
+      configurable: true,
+      value: { load: hangingLoadMock, ready: neverResolves },
+    });
+
+    const startFont = Date.now();
     await expect(ensureLanguageFontsLoaded(['gu'], 20)).resolves.toBeUndefined();
-    const elapsed = Date.now() - start;
-    expect(elapsed).toBeLessThan(500);
+    expect(Date.now() - startFont).toBeLessThan(500);
   });
 
   it('returns cleanly when document is undefined (SSR)', async () => {
