@@ -1,10 +1,11 @@
 import { describe, it, expect, vi } from 'vitest';
-import { PDFDocument, rgb } from 'pdf-lib';
+import { PDFDocument, PDFPage, StandardFonts, rgb } from 'pdf-lib';
 import {
   PAGE_WIDTH_PT,
   PAGE_HEIGHT_PT,
   computeLabelPlacement,
   composeThermalPdf,
+  fitSkuStampText,
 } from '@/lib/pdfComposer';
 import { FOOTER_HEIGHT_PX, FOOTER_WIDTH_PX } from '@/lib/footerCanvas';
 import type { CropSettings, ParsedLabelPage } from '@/types/label';
@@ -325,5 +326,101 @@ describe('composeThermalPdf', () => {
     } finally {
       loadSpy.mockRestore();
     }
+  });
+
+  it('shrinks and truncates wide uppercase SKU stamps to stay within the 268pt right safe margin', async () => {
+    const pdfBuf = await createSyntheticA4PdfBuffer();
+    const sourceFiles = new Map([['file-1', pdfBuf]]);
+    const wideASku = 'A'.repeat(42);
+    const wideWSku = 'W'.repeat(45);
+    const labels = [
+      makeLabel({
+        id: 'wide-a',
+        fileId: 'file-1',
+        pageIndex: 0,
+        skus: [{ sku: wideASku, qty: 1 }],
+        totalQty: 1,
+      }),
+      makeLabel({
+        id: 'wide-w',
+        fileId: 'file-1',
+        pageIndex: 1,
+        skus: [{ sku: wideWSku, qty: 1 }],
+        totalQty: 1,
+      }),
+    ];
+
+    const drawTextSpy = vi.spyOn(PDFPage.prototype, 'drawText');
+    try {
+      const outBytes = await composeThermalPdf(
+        sourceFiles,
+        labels,
+        makeSettings({ footerEnabled: false, skuStampEnabled: true }),
+        async () => ONE_BY_ONE_PNG_BYTES
+      );
+
+      expect(drawTextSpy).toHaveBeenCalledTimes(2);
+
+      // Verify both rendered SKU stamps fit inside [14, 282] (268pt available width).
+      const [firstCall, secondCall] = drawTextSpy.mock.calls;
+      const [firstText, firstOpts] = firstCall;
+      const [secondText, secondOpts] = secondCall;
+
+      expect(firstText).toBe(`SKU: ${wideASku} (Qty: 1)`);
+      expect(firstOpts?.size).toBeLessThan(8.5);
+      expect(firstOpts?.size).toBeGreaterThanOrEqual(6.5);
+      expect(firstOpts?.font?.widthOfTextAtSize(firstText, firstOpts.size!)).toBeLessThanOrEqual(
+        268
+      );
+
+      expect(secondText.endsWith('...')).toBe(true);
+      expect(secondOpts?.size).toBe(6.5);
+      expect(
+        secondOpts?.font?.widthOfTextAtSize(secondText, secondOpts.size!)
+      ).toBeLessThanOrEqual(268);
+
+      const loaded = await PDFDocument.load(outBytes);
+      expect(loaded.getPageCount()).toBe(2);
+      for (const page of loaded.getPages()) {
+        expect(page.getSize()).toEqual({ width: 288, height: 432 });
+      }
+    } finally {
+      drawTextSpy.mockRestore();
+    }
+  });
+});
+
+describe('fitSkuStampText', () => {
+  it('keeps 8.5pt for normal stamps, steps down for wide A stamps, truncates ultra-wide W stamps at 6.5pt, and handles tiny budgets', async () => {
+    const doc = await PDFDocument.create();
+    const font = await doc.embedFont(StandardFonts.HelveticaBold);
+
+    const shortFit = fitSkuStampText('SKU: KURTA-RED-M (Qty: 1)', font);
+    expect(shortFit.text).toBe('SKU: KURTA-RED-M (Qty: 1)');
+    expect(shortFit.fontSize).toBe(8.5);
+    expect(shortFit.width).toBeLessThanOrEqual(268);
+
+    const wideAStamp = `SKU: ${'A'.repeat(42)} (Qty: 1)`;
+    expect(font.widthOfTextAtSize(wideAStamp, 8.5)).toBeGreaterThan(268);
+    const wideAFit = fitSkuStampText(wideAStamp, font);
+    expect(wideAFit.text).toBe(wideAStamp);
+    expect(wideAFit.fontSize).toBe(7);
+    expect(wideAFit.width).toBeLessThanOrEqual(268);
+    expect(font.widthOfTextAtSize(wideAFit.text, wideAFit.fontSize)).toBeLessThanOrEqual(268);
+
+    const wideWStamp = `SKU: ${'W'.repeat(45)} (Qty: 1)`;
+    expect(font.widthOfTextAtSize(wideWStamp, 6.5)).toBeGreaterThan(268);
+    const wideWFit = fitSkuStampText(wideWStamp, font);
+    expect(wideWFit.fontSize).toBe(6.5);
+    expect(wideWFit.text.endsWith('...')).toBe(true);
+    expect(wideWFit.width).toBeLessThanOrEqual(268);
+    expect(font.widthOfTextAtSize(wideWFit.text, wideWFit.fontSize)).toBeLessThanOrEqual(268);
+
+    const nonAsciiFit = fitSkuStampText('SKU: KURTA-বাংলা-1 (Qty: 1)', font);
+    expect(nonAsciiFit.text).toBe('SKU: KURTA-?????-1 (Qty: 1)');
+    expect(nonAsciiFit.width).toBeLessThanOrEqual(268);
+
+    const tinyFit = fitSkuStampText('SKU: ABC', font, 4);
+    expect(tinyFit).toEqual({ text: '', fontSize: 6.5, width: 0 });
   });
 });

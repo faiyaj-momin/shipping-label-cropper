@@ -15,6 +15,9 @@ const LABEL_FOOTER_GAP_PT = 6;
 const SKU_STAMP_X_PT = 14;
 const SKU_STAMP_Y_PT = 8;
 const SKU_STAMP_FONT_SIZE_PT = 8.5;
+const SKU_STAMP_MIN_FONT_SIZE_PT = 6.5;
+const SKU_STAMP_FONT_STEP_PT = 0.5;
+const SKU_STAMP_MAX_WIDTH_PT = PAGE_WIDTH_PT - SKU_STAMP_X_PT - OUTER_MARGIN_PT;
 const DEFAULT_FOOTER_ASPECT_RATIO = FOOTER_WIDTH_PX / FOOTER_HEIGHT_PX;
 
 export interface PlacementRect {
@@ -74,6 +77,62 @@ function clampBoundingBox(
 
 function sanitizeWinAnsiAscii(text: string): string {
   return text.replace(/[\r\n\t]+/g, ' ').replace(/[^\x20-\x7E]/g, '?');
+}
+
+export interface FittedSkuStamp {
+  text: string;
+  fontSize: number;
+  width: number;
+}
+
+/**
+ * Fits a SKU stamp string within `maxWidthPt` (default 268 pt, keeping a 6 pt
+ * right safe margin from `x = 14 pt` on a `288 pt` page) by stepping down from
+ * `8.5 pt` to `6.5 pt`, then truncating with `'...'` if it still overflows.
+ */
+export function fitSkuStampText(
+  text: string,
+  font: PDFFont,
+  maxWidthPt = SKU_STAMP_MAX_WIDTH_PT,
+  preferredSizePt = SKU_STAMP_FONT_SIZE_PT,
+  minSizePt = SKU_STAMP_MIN_FONT_SIZE_PT,
+  stepPt = SKU_STAMP_FONT_STEP_PT
+): FittedSkuStamp {
+  const safeText = sanitizeWinAnsiAscii(text);
+  const effectiveMaxWidth = Math.max(0, maxWidthPt);
+  const safeStep = Number.isFinite(stepPt) && stepPt > 0 ? stepPt : SKU_STAMP_FONT_STEP_PT;
+  const safeMinSize =
+    Number.isFinite(minSizePt) && minSizePt > 0 ? minSizePt : SKU_STAMP_MIN_FONT_SIZE_PT;
+  const safePreferredSize =
+    Number.isFinite(preferredSizePt) && preferredSizePt >= safeMinSize
+      ? preferredSizePt
+      : safeMinSize;
+
+  for (let size = safePreferredSize; size >= safeMinSize - 1e-9; size -= safeStep) {
+    const roundedSize = Math.round(size * 100) / 100;
+    const width = font.widthOfTextAtSize(safeText, roundedSize);
+    if (width <= effectiveMaxWidth) {
+      return { text: safeText, fontSize: roundedSize, width };
+    }
+  }
+
+  const ellipsis = '...';
+  const ellipsisWidth = font.widthOfTextAtSize(ellipsis, safeMinSize);
+  if (ellipsisWidth > effectiveMaxWidth) {
+    return { text: '', fontSize: safeMinSize, width: 0 };
+  }
+
+  let end = safeText.length;
+  while (end > 0) {
+    const candidate = `${safeText.slice(0, end).trimEnd()}${ellipsis}`;
+    const candidateWidth = font.widthOfTextAtSize(candidate, safeMinSize);
+    if (candidateWidth <= effectiveMaxWidth) {
+      return { text: candidate, fontSize: safeMinSize, width: candidateWidth };
+    }
+    end -= 1;
+  }
+
+  return { text: ellipsis, fontSize: safeMinSize, width: ellipsisWidth };
 }
 
 /**
@@ -229,14 +288,16 @@ export async function composeThermalPdf(
     }
 
     if (settings.skuStampEnabled && skuFont) {
-      const safeStamp = sanitizeWinAnsiAscii(formatBottomLeftSkuStamp(label));
-      outPage.drawText(safeStamp, {
-        x: placement.skuStampPos.x,
-        y: placement.skuStampPos.y,
-        size: SKU_STAMP_FONT_SIZE_PT,
-        font: skuFont,
-        color: rgb(0, 0, 0),
-      });
+      const fitted = fitSkuStampText(formatBottomLeftSkuStamp(label), skuFont);
+      if (fitted.text) {
+        outPage.drawText(fitted.text, {
+          x: placement.skuStampPos.x,
+          y: placement.skuStampPos.y,
+          size: fitted.fontSize,
+          font: skuFont,
+          color: rgb(0, 0, 0),
+        });
+      }
     }
   }
 
