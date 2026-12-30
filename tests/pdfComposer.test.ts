@@ -1,0 +1,329 @@
+import { describe, it, expect, vi } from 'vitest';
+import { PDFDocument, rgb } from 'pdf-lib';
+import {
+  PAGE_WIDTH_PT,
+  PAGE_HEIGHT_PT,
+  computeLabelPlacement,
+  composeThermalPdf,
+} from '@/lib/pdfComposer';
+import { FOOTER_HEIGHT_PX, FOOTER_WIDTH_PX } from '@/lib/footerCanvas';
+import type { CropSettings, ParsedLabelPage } from '@/types/label';
+
+// Valid 1x1 RGBA PNG bytes for real pdf-lib embedPng verification.
+const ONE_BY_ONE_PNG_BYTES = Uint8Array.from(
+  Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+    'base64'
+  )
+);
+
+function makeSettings(overrides: Partial<CropSettings> = {}): CropSettings {
+  return {
+    meeshoMode: 'label-invoice',
+    sortMode: 'sku-asc',
+    skuStampEnabled: true,
+    footerEnabled: true,
+    shopName: 'Ananya Crafts',
+    rating: 4.8,
+    showRating: true,
+    footerStyle: 'thermal-bw',
+    languageMode: 'auto',
+    ...overrides,
+  };
+}
+
+function makeLabel(overrides: Partial<ParsedLabelPage> = {}): ParsedLabelPage {
+  return {
+    id: overrides.id ?? 'label-1',
+    fileId: overrides.fileId ?? 'file-1',
+    fileName: overrides.fileName ?? 'labels.pdf',
+    pageIndex: overrides.pageIndex ?? 0,
+    platform: overrides.platform ?? 'meesho',
+    cropBox: overrides.cropBox ?? { x: 20, y: 212, width: 555, height: 610 },
+    pageWidth: overrides.pageWidth ?? 595,
+    pageHeight: overrides.pageHeight ?? 842,
+    skus: overrides.skus ?? [{ sku: 'KURTA-RED-M', qty: 1 }],
+    totalQty: overrides.totalQty ?? 1,
+    isMultiSku: overrides.isMultiSku ?? false,
+    state: overrides.state ?? 'West Bengal',
+    language: overrides.language ?? 'bn',
+    messageIndex: overrides.messageIndex ?? 0,
+    courier: overrides.courier ?? 'Delhivery',
+    orderId: overrides.orderId ?? 'ORD-1001',
+  };
+}
+
+async function createSyntheticA4PdfBuffer(): Promise<ArrayBuffer> {
+  const doc = await PDFDocument.create();
+
+  // Page 0: Meesho-sized top box (595 x 842 pt) with vector border + bar lines
+  const meeshoPage = doc.addPage([595, 842]);
+  meeshoPage.drawRectangle({
+    x: 20,
+    y: 200,
+    width: 555,
+    height: 620,
+    borderColor: rgb(0, 0, 0),
+    borderWidth: 2,
+  });
+  meeshoPage.drawRectangle({
+    x: 80,
+    y: 520,
+    width: 4,
+    height: 50,
+    color: rgb(0, 0, 0),
+  });
+  meeshoPage.drawText('Meesho Synthetic Label', { x: 40, y: 780, size: 14 });
+
+  // Page 1: Flipkart-sized centered top box (595 x 842 pt) with vector barcode bar
+  const flipkartPage = doc.addPage([595, 842]);
+  flipkartPage.drawRectangle({
+    x: 155,
+    y: 390,
+    width: 285,
+    height: 420,
+    borderColor: rgb(0, 0, 0),
+    borderWidth: 2,
+  });
+  flipkartPage.drawRectangle({
+    x: 210,
+    y: 620,
+    width: 6,
+    height: 48,
+    color: rgb(0, 0, 0),
+  });
+  flipkartPage.drawText('Flipkart Synthetic Label', { x: 175, y: 775, size: 12 });
+
+  const bytes = await doc.save();
+  return bytes.slice().buffer;
+}
+
+describe('computeLabelPlacement', () => {
+  it('exports exact 4x6 inch page dimensions in points', () => {
+    expect(PAGE_WIDTH_PT).toBe(288);
+    expect(PAGE_HEIGHT_PT).toBe(432);
+  });
+
+  it('keeps tall cropBox (555x640) and footer inside 276pt width, non-overlapping, and above skuStampPos', () => {
+    const aspect = FOOTER_WIDTH_PX / FOOTER_HEIGHT_PX;
+    const placement = computeLabelPlacement(
+      { x: 20, y: 190, width: 555, height: 640 },
+      true,
+      aspect
+    );
+
+    expect(placement.skuStampPos).toEqual({ x: 14, y: 8 });
+    expect(placement.footerRect).not.toBeNull();
+
+    const { labelRect, footerRect, skuStampPos } = placement;
+    expect(labelRect.width).toBeLessThanOrEqual(276 + 1e-6);
+    expect(labelRect.x).toBeGreaterThanOrEqual(6 - 1e-6);
+    expect(labelRect.x + labelRect.width).toBeLessThanOrEqual(282 + 1e-6);
+    expect(labelRect.y + labelRect.height).toBeCloseTo(426, 6);
+    expect(labelRect.x).toBeCloseTo((288 - labelRect.width) / 2, 6);
+
+    expect(footerRect!.x).toBe(6);
+    expect(footerRect!.width).toBe(276);
+    expect(footerRect!.height).toBeCloseTo(276 / aspect, 6);
+    expect(footerRect!.y).toBeCloseTo(labelRect.y - 6 - footerRect!.height, 6);
+
+    // No overlap between label and footer, and footer sits cleanly above the 22pt stamp strip.
+    expect(footerRect!.y + footerRect!.height).toBeLessThanOrEqual(labelRect.y - 6 + 1e-6);
+    expect(footerRect!.y).toBeGreaterThanOrEqual(22 - 1e-6);
+    expect(footerRect!.y).toBeGreaterThan(skuStampPos.y);
+  });
+
+  it('uses full 404pt printable height and returns null footerRect when hasFooter is false', () => {
+    const placement = computeLabelPlacement(
+      { x: 155, y: 390, width: 285, height: 420 },
+      false
+    );
+
+    expect(placement.footerRect).toBeNull();
+    expect(placement.skuStampPos).toEqual({ x: 14, y: 8 });
+    expect(placement.labelRect.width).toBeLessThanOrEqual(276 + 1e-6);
+    expect(placement.labelRect.height).toBeCloseTo(404, 6);
+    expect(placement.labelRect.y).toBeCloseTo(22, 6);
+    expect(placement.labelRect.y + placement.labelRect.height).toBeCloseTo(426, 6);
+    expect(placement.labelRect.x).toBeCloseTo((288 - placement.labelRect.width) / 2, 6);
+  });
+
+  it('adapts footer height to custom footerAspectRatio without distortion', () => {
+    const placement = computeLabelPlacement(
+      { x: 0, y: 0, width: 400, height: 300 },
+      true,
+      1
+    );
+
+    expect(placement.footerRect).not.toBeNull();
+    expect(placement.footerRect!.width).toBe(276);
+    expect(placement.footerRect!.height).toBe(276);
+    expect(placement.labelRect.y).toBeGreaterThanOrEqual(
+      placement.footerRect!.y + placement.footerRect!.height + 6 - 1e-6
+    );
+    expect(placement.footerRect!.y).toBeGreaterThanOrEqual(22 - 1e-6);
+  });
+});
+
+describe('composeThermalPdf', () => {
+  it('rejects with validation error when footerEnabled is true and shopName is blank', async () => {
+    const pdfBuf = await createSyntheticA4PdfBuffer();
+    const sourceFiles = new Map([['file-1', pdfBuf]]);
+    const labels = [makeLabel()];
+    const footerRenderer = vi.fn(async () => ONE_BY_ONE_PNG_BYTES);
+
+    await expect(
+      composeThermalPdf(
+        sourceFiles,
+        labels,
+        makeSettings({ footerEnabled: true, shopName: '  ' }),
+        footerRenderer
+      )
+    ).rejects.toThrow('Please enter your Shop Name or turn off the Shop Name & Rating Footer.');
+
+    expect(footerRenderer).not.toHaveBeenCalled();
+  });
+
+  it('rejects when orderedLabels is empty', async () => {
+    const sourceFiles = new Map<string, ArrayBuffer>();
+    const footerRenderer = vi.fn(async () => ONE_BY_ONE_PNG_BYTES);
+
+    await expect(
+      composeThermalPdf(sourceFiles, [], makeSettings(), footerRenderer)
+    ).rejects.toThrow(/no labels/i);
+  });
+
+  it('composes a valid 4x6 PDF with footerEnabled true using real 1x1 PNG bytes', async () => {
+    const pdfBuf = await createSyntheticA4PdfBuffer();
+    const sourceFiles = new Map([['file-1', pdfBuf]]);
+    const labels = [
+      makeLabel({
+        id: 'meesho-1',
+        fileId: 'file-1',
+        pageIndex: 0,
+        platform: 'meesho',
+        cropBox: { x: 20, y: 200, width: 555, height: 620 },
+        skus: [{ sku: 'SKU-ALPHA-1', qty: 2 }],
+        totalQty: 2,
+      }),
+      makeLabel({
+        id: 'flipkart-1',
+        fileId: 'file-1',
+        pageIndex: 1,
+        platform: 'flipkart',
+        cropBox: { x: 155, y: 390, width: 285, height: 420 },
+        skus: [{ sku: 'SKU-BETA-2', qty: 1 }],
+        totalQty: 1,
+      }),
+    ];
+    const footerRenderer = vi.fn(async () => ONE_BY_ONE_PNG_BYTES);
+
+    const outBytes = await composeThermalPdf(
+      sourceFiles,
+      labels,
+      makeSettings({ footerEnabled: true, shopName: 'Ananya Crafts' }),
+      footerRenderer
+    );
+
+    expect(footerRenderer).toHaveBeenCalledTimes(2);
+    expect(footerRenderer).toHaveBeenNthCalledWith(1, labels[0]);
+    expect(footerRenderer).toHaveBeenNthCalledWith(2, labels[1]);
+
+    const loaded = await PDFDocument.load(outBytes);
+    expect(loaded.getPageCount()).toBe(2);
+    for (const page of loaded.getPages()) {
+      const { width, height } = page.getSize();
+      expect(width).toBe(288);
+      expect(height).toBe(432);
+    }
+  });
+
+  it('composes a valid 4x6 PDF with footerEnabled false and skips footerRenderer', async () => {
+    const pdfBuf = await createSyntheticA4PdfBuffer();
+    const sourceFiles = new Map([['file-1', pdfBuf]]);
+    const labels = [
+      makeLabel({
+        id: 'meesho-1',
+        fileId: 'file-1',
+        pageIndex: 0,
+        platform: 'meesho',
+        cropBox: { x: 20, y: 200, width: 555, height: 620 },
+      }),
+      makeLabel({
+        id: 'flipkart-1',
+        fileId: 'file-1',
+        pageIndex: 1,
+        platform: 'flipkart',
+        cropBox: { x: 155, y: 390, width: 285, height: 420 },
+      }),
+    ];
+    const footerRenderer = vi.fn(async () => ONE_BY_ONE_PNG_BYTES);
+
+    const outBytes = await composeThermalPdf(
+      sourceFiles,
+      labels,
+      makeSettings({ footerEnabled: false, shopName: '   ' }),
+      footerRenderer
+    );
+
+    expect(footerRenderer).not.toHaveBeenCalled();
+
+    const loaded = await PDFDocument.load(outBytes);
+    expect(loaded.getPageCount()).toBe(2);
+    for (const page of loaded.getPages()) {
+      const { width, height } = page.getSize();
+      expect(width).toBe(288);
+      expect(height).toBe(432);
+    }
+  });
+
+  it('clamps out-of-bounds cropBox, falls back for degenerate cropBox, sanitizes non-WinAnsi SKU chars, and loads each fileId once', async () => {
+    const pdfBuf1 = await createSyntheticA4PdfBuffer();
+    const pdfBuf2 = await createSyntheticA4PdfBuffer();
+    const sourceFiles = new Map([
+      ['file-1', pdfBuf1],
+      ['file-2', pdfBuf2],
+    ]);
+    const labels = [
+      makeLabel({
+        id: 'oob-1',
+        fileId: 'file-1',
+        pageIndex: 0,
+        cropBox: { x: -50, y: -20, width: 900, height: 1000 },
+        skus: [{ sku: 'KURTA-বাংলা-1', qty: 1 }],
+      }),
+      makeLabel({
+        id: 'degen-2',
+        fileId: 'file-1',
+        pageIndex: 1,
+        cropBox: { x: 100, y: 100, width: 0, height: -5 },
+        skus: [{ sku: 'OK-SKU', qty: 3 }],
+      }),
+      makeLabel({
+        id: 'second-file-3',
+        fileId: 'file-2',
+        pageIndex: 0,
+        cropBox: { x: 20, y: 200, width: 555, height: 620 },
+      }),
+    ];
+
+    const loadSpy = vi.spyOn(PDFDocument, 'load');
+    try {
+      const outBytes = await composeThermalPdf(
+        sourceFiles,
+        labels,
+        makeSettings({ footerEnabled: false, skuStampEnabled: true }),
+        async () => ONE_BY_ONE_PNG_BYTES
+      );
+
+      expect(loadSpy).toHaveBeenCalledTimes(2);
+      const loaded = await PDFDocument.load(outBytes);
+      expect(loaded.getPageCount()).toBe(3);
+      for (const page of loaded.getPages()) {
+        expect(page.getSize()).toEqual({ width: 288, height: 432 });
+      }
+    } finally {
+      loadSpy.mockRestore();
+    }
+  });
+});
