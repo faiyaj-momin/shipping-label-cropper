@@ -171,11 +171,56 @@ describe('pdfParser geometry and extraction', () => {
 
     const labelOnly = analyzePageGeometry(items, A4_W, A4_H, 'label-only');
     expect(labelOnly.platform).toBe('meesho');
-    // Stops above TAX INVOICE (y=440 -> 448), keeping SKU row (y=482) inside
-    expect(labelOnly.cropBox.y).toBeGreaterThan(440);
+    // TAX INVOICE glyph top is 440 + 11 = 451 -> cropBox.y stops cleanly above 451 while keeping SKU row (y=482) inside
+    expect(labelOnly.cropBox.y).toBeGreaterThan(451);
     expect(labelOnly.cropBox.y).toBeLessThan(482);
     expect(labelOnly.cropBox.y + labelOnly.cropBox.height).toBeCloseTo(829, 0);
     expect(labelOnly.skus).toEqual([{ sku: 'BS_PURPLE_', qty: 1 }]);
+  });
+
+  it('matches Meesho anchors split across multiple TextItemBox spans on the same baseline', () => {
+    const items = buildMeeshoCgstSgstTallFixture().filter(
+      (item) =>
+        !item.str.includes('includes discounts') &&
+        !item.str.includes('Tax is not payable') &&
+        item.str !== 'TAX INVOICE' &&
+        item.str !== 'Customer Address' &&
+        item.str !== 'If undelivered, return to:' &&
+        !item.str.startsWith('Place of Supply')
+    );
+    items.push(
+      t('Customer', 24, 804, 52, 11),
+      t('Address', 80, 804, 42, 11),
+      t('If', 24, 710, 10, 10),
+      t('undelivered, return to:', 38, 710, 116, 10),
+      t('TAX', 24, 440, 24, 11),
+      t('INVOICE', 52, 440, 46, 11),
+      t('Place of', 320, 412, 42, 10),
+      t('Supply: West Bengal', 366, 412, 110, 10),
+      t('includes', 24, 215, 42, 9),
+      t('discounts for', 70, 215, 62, 9),
+      t('your city', 136, 215, 44, 9)
+    );
+
+    const full = analyzePageGeometry(items, A4_W, A4_H, 'label-invoice');
+    expect(full.cropBox.y).toBe(203);
+    expect(full.state).toBe('West Bengal');
+
+    // Verify split Place of Supply fallback when Customer Address has no state
+    const noStateAddrItems = items.filter(
+      (item) => !item.str.includes('West Bengal, 700003')
+    );
+    const fallbackParsed = analyzePageGeometry(
+      noStateAddrItems,
+      A4_W,
+      A4_H,
+      'label-invoice'
+    );
+    expect(fallbackParsed.state).toBe('West Bengal');
+
+    const labelOnly = analyzePageGeometry(items, A4_W, A4_H, 'label-only');
+    expect(labelOnly.cropBox.y).toBeGreaterThan(451);
+    expect(labelOnly.cropBox.y).toBeLessThan(482);
   });
 
   it('dynamically extends cropBox.y for tall Meesho CGST+SGST orders without clipping', () => {
@@ -265,6 +310,58 @@ describe('pdfParser geometry and extraction', () => {
     const parsed = analyzePageGeometry(items, A4_W, A4_H, 'label-invoice');
     expect(parsed.platform).toBe('flipkart');
     expect(parsed.state).toBeNull();
+  });
+
+  it('ignores Flipkart HBD/CPD/GSTIN metadata sitting in left or right sidebar above IN-WB', () => {
+    // Strip bottom invoice Shipping ADDRESS so test strictly exercises top Shipping/Customer address
+    const base = buildFlipkartFixture().filter(
+      (item) => !item.str.startsWith('Shipping ADDRESS:')
+    );
+
+    const rightSidebarItems = [
+      ...base,
+      t('HBD: 02-01', 345, 720, 56, 8),
+      t('CPD: 05-01', 345, 710, 56, 8),
+    ];
+    const withRightSidebar = analyzePageGeometry(
+      rightSidebarItems,
+      A4_W,
+      A4_H,
+      'label-invoice'
+    );
+    expect(withRightSidebar.state).toBe('West Bengal');
+
+    const leftSidebarItems = base
+      .filter((item) => item.y < 690 || item.y > 740)
+      .concat([
+        t('Shipping/Customer address:', 248, 730, 130, 9),
+        t('Sourav Das', 248, 716, 62, 9),
+        t('KOLKATA - 700015, IN-WB', 248, 702, 145, 9),
+        t('HBD: 02-01', 190, 718, 48, 8),
+        t('GSTIN: 19ABCDE', 190, 708, 48, 8),
+      ]);
+    const withLeftSidebar = analyzePageGeometry(
+      leftSidebarItems,
+      A4_W,
+      A4_H,
+      'label-invoice'
+    );
+    expect(withLeftSidebar.state).toBe('West Bengal');
+  });
+
+  it('prioritizes Flipkart QTY column over trailing digits like GSM 200 in description', () => {
+    const items = buildFlipkartFixture().filter(
+      (item) => !item.str.startsWith('1 | BS1_BEIGE')
+    );
+    items.push(
+      t('1', 192, 576, 8, 8),
+      t('BS3_GOLD | VISTARA TOWEL GSM 200', 206, 576, 152, 8),
+      t('1', 382, 576, 8, 8)
+    );
+
+    const parsed = analyzePageGeometry(items, A4_W, A4_H, 'label-invoice');
+    expect(parsed.skus).toEqual([{ sku: 'BS3_GOLD', qty: 1 }]);
+    expect(parsed.totalQty).toBe(1);
   });
 
   it('returns unknown platform with full-page cropBox fallback', () => {

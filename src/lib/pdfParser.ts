@@ -44,7 +44,8 @@ const MEESHO_DISCLAIMER_PATTERN =
 const MEESHO_TAX_HEADER_PATTERN = /tax\s*invoice|original\s+for\s+recipient/i;
 const FLIPKART_STOP_PATTERN =
   /fmpc|use\s+transparent\s+packaging|not\s+for\s+resale|printed\s+at/i;
-const FLIPKART_ADDRESS_STOP_PATTERN = /\bsold\s+by\b|\bsku\s*id\b|\bgstin\b|\bhbd\b|\bcpd\b/i;
+const FLIPKART_SECTION_STOP_PATTERN = /\bsold\s+by\b|\bsku\s*id\b/i;
+const FLIPKART_SIDEBAR_STOP_PATTERN = /\bgstin\b|\bhbd\b|\bcpd\b/i;
 
 function clamp(value: number, min: number, max: number): number {
   if (min > max) return min;
@@ -343,21 +344,24 @@ function extractMeeshoSkus(
 }
 
 function extractMeeshoState(items: TextItemBox[], pageWidth: number): string | null {
-  const customerAddrHeaders = items.filter(
-    (item) => item.x < pageWidth * 0.52 && /customer\s+address/i.test(item.str)
+  const leftRows = groupItemsIntoRows(
+    items.filter((item) => item.x < pageWidth * 0.52),
+    4
+  );
+  const customerAddrRows = leftRows.filter((row) =>
+    /customer\s+address/i.test(joinNormalized(row.items))
   );
 
-  if (customerAddrHeaders.length > 0) {
-    const addrTopY = Math.max(...customerAddrHeaders.map((item) => item.y));
-    const undeliveredItems = items.filter(
-      (item) =>
-        item.x < pageWidth * 0.52 &&
-        item.y < addrTopY &&
-        /if\s+undelivered/i.test(item.str)
+  if (customerAddrRows.length > 0) {
+    const addrTopY = Math.max(
+      ...customerAddrRows.flatMap((row) => row.items.map((item) => item.y))
+    );
+    const undeliveredRows = leftRows.filter(
+      (row) => row.y < addrTopY && /if\s+undelivered/i.test(joinNormalized(row.items))
     );
     const undeliveredY =
-      undeliveredItems.length > 0
-        ? Math.max(...undeliveredItems.map((item) => item.y))
+      undeliveredRows.length > 0
+        ? Math.max(...undeliveredRows.flatMap((row) => row.items.map((item) => item.y)))
         : null;
 
     const addrItems = items
@@ -373,12 +377,12 @@ function extractMeeshoState(items: TextItemBox[], pageWidth: number): string | n
     if (fromAddr) return fromAddr;
   }
 
-  const placeItems = items.filter((item) => /place\s+of\s+supply/i.test(item.str));
-  for (const placeItem of placeItems) {
-    const sameRow = items
-      .filter((item) => Math.abs(item.y - placeItem.y) <= 4 && item.x >= placeItem.x - 2)
-      .sort((a, b) => a.x - b.x);
-    const fromSupply = extractIndianStateFromAddress(joinNormalized(sameRow));
+  const allRows = groupItemsIntoRows(items, 4);
+  for (const row of allRows) {
+    const rowText = joinNormalized(row.items);
+    const matchIndex = rowText.search(/place\s+of\s+supply/i);
+    if (matchIndex === -1) continue;
+    const fromSupply = extractIndianStateFromAddress(rowText.slice(matchIndex));
     if (fromSupply) return fromSupply;
   }
 
@@ -386,17 +390,14 @@ function extractMeeshoState(items: TextItemBox[], pageWidth: number): string | n
 }
 
 function extractMeeshoOrderIdFallback(items: TextItemBox[]): string | null {
-  const labelItems = items.filter((item) =>
-    /purchase\s+order\s+no\.?|order\s+no\.?/i.test(item.str)
-  );
-  for (const label of labelItems) {
-    const rowItems = items
-      .filter((item) => Math.abs(item.y - label.y) <= 4 && item.x >= label.x - 2)
-      .sort((a, b) => a.x - b.x);
-    const stripped = joinNormalized(rowItems).replace(
-      /^(purchase\s+)?order\s+no\.?\s*:?\s*/i,
-      ''
-    );
+  const rows = groupItemsIntoRows(items, 4);
+  for (const row of rows) {
+    const rowText = joinNormalized(row.items);
+    const matchIndex = rowText.search(/purchase\s+order\s+no\.?|order\s+no\.?/i);
+    if (matchIndex === -1) continue;
+    const stripped = rowText
+      .slice(matchIndex)
+      .replace(/^(purchase\s+)?order\s+no\.?\s*:?\s*/i, '');
     const token = extractMeeshoOrderToken(stripped);
     if (token) return token;
   }
@@ -409,32 +410,59 @@ function analyzeMeeshoPage(
   pageHeight: number,
   meeshoMode: MeeshoCropMode
 ): AnalyzedPageGeometry {
-  const productDetailsItems = items.filter((item) => /product\s+details/i.test(item.str));
+  const rows = groupItemsIntoRows(items, 4);
+
+  const productDetailsRows = rows.filter((row) =>
+    /product\s+details/i.test(joinNormalized(row.items))
+  );
   const productDetailsY =
-    productDetailsItems.length > 0
-      ? Math.max(...productDetailsItems.map((item) => item.y))
+    productDetailsRows.length > 0
+      ? Math.max(...productDetailsRows.flatMap((row) => row.items.map((item) => item.y)))
       : null;
 
-  const taxHeaderCandidates = items.filter(
-    (item) =>
-      MEESHO_TAX_HEADER_PATTERN.test(item.str) &&
-      (productDetailsY === null || item.y < productDetailsY)
+  const taxHeaderRows = rows.filter(
+    (row) =>
+      MEESHO_TAX_HEADER_PATTERN.test(joinNormalized(row.items)) &&
+      (productDetailsY === null || row.y < productDetailsY)
   );
-  const taxInvoiceY =
-    taxHeaderCandidates.length > 0
-      ? Math.max(...taxHeaderCandidates.map((item) => item.y))
+  const taxHeaderTop =
+    taxHeaderRows.length > 0
+      ? Math.max(
+          ...taxHeaderRows.flatMap((row) => row.items.map((item) => item.y + item.height))
+        )
       : null;
+
+  const { skus, tableOrderId } = extractMeeshoSkus(items, productDetailsY, taxHeaderTop);
+  const { totalQty, isMultiSku } = summarizeSkus(skus);
 
   const rawTop = Math.max(...items.map((item) => item.y + item.height)) + 14;
   let rawBottom: number;
 
   if (meeshoMode === 'label-only') {
-    rawBottom = taxInvoiceY !== null ? taxInvoiceY + 8 : pageHeight * 0.52;
+    if (taxHeaderTop !== null) {
+      const skuRowBaselines = items
+        .filter(
+          (item) =>
+            item.y > taxHeaderTop + 1 &&
+            (productDetailsY === null || item.y < productDetailsY)
+        )
+        .map((item) => item.y);
+      const lowestSkuY = skuRowBaselines.length > 0 ? Math.min(...skuRowBaselines) : null;
+      const desiredBottom = taxHeaderTop + 8;
+      rawBottom =
+        lowestSkuY !== null && desiredBottom >= lowestSkuY
+          ? Math.max(taxHeaderTop + 1, lowestSkuY - 2)
+          : desiredBottom;
+    } else {
+      rawBottom = pageHeight * 0.52;
+    }
   } else {
-    const disclaimerItems = items.filter((item) => MEESHO_DISCLAIMER_PATTERN.test(item.str));
+    const disclaimerRows = rows.filter((row) =>
+      MEESHO_DISCLAIMER_PATTERN.test(joinNormalized(row.items))
+    );
     rawBottom =
-      disclaimerItems.length > 0
-        ? Math.min(...disclaimerItems.map((item) => item.y)) - 12
+      disclaimerRows.length > 0
+        ? Math.min(...disclaimerRows.flatMap((row) => row.items.map((item) => item.y))) - 12
         : pageHeight * 0.27;
   }
 
@@ -450,8 +478,6 @@ function analyzeMeeshoPage(
   const rawRight = Math.max(...boundItems.map((item) => item.x + item.width)) + 14;
   const cropBox = buildClampedCropBox(rawLeft, rawBottom, rawRight, rawTop, pageWidth, pageHeight);
 
-  const { skus, tableOrderId } = extractMeeshoSkus(items, productDetailsY, taxInvoiceY);
-  const { totalQty, isMultiSku } = summarizeSkus(skus);
   const state = extractMeeshoState(items, pageWidth);
 
   const topHalfText = joinNormalized(
@@ -498,30 +524,23 @@ function parseFlipkartSkuRow(
     return null;
   }
 
-  let qty = 1;
-  if (segments.length >= 2) {
-    const lastSeg = segments[segments.length - 1];
-    if (/^\d+$/.test(lastSeg)) {
-      qty = Number.parseInt(lastSeg, 10);
-    } else {
-      const trailingMatch = lastSeg.match(/\s(\d+)$/);
-      if (trailingMatch) {
-        qty = Number.parseInt(trailingMatch[1], 10);
-      } else if (qtyHeaderX !== null) {
-        const qtyItem = [...row.items]
+  const qtyColItem =
+    qtyHeaderX !== null
+      ? [...row.items]
           .reverse()
-          .find((item) => item.x >= qtyHeaderX - 16 && /^\d+$/.test(item.str.trim()));
-        if (qtyItem) {
-          qty = Number.parseInt(qtyItem.str.trim(), 10);
-        }
-      }
-    }
-  } else if (qtyHeaderX !== null) {
-    const qtyItem = [...row.items]
-      .reverse()
-      .find((item) => item.x >= qtyHeaderX - 16 && /^\d+$/.test(item.str.trim()));
-    if (qtyItem) {
-      qty = Number.parseInt(qtyItem.str.trim(), 10);
+          .find((item) => item.x >= qtyHeaderX - 16 && /^\d+$/.test(item.str.trim()))
+      : undefined;
+
+  let qty = 1;
+  const lastSeg = segments.length >= 2 ? segments[segments.length - 1] : null;
+  if (qtyColItem) {
+    qty = Number.parseInt(qtyColItem.str.trim(), 10);
+  } else if (lastSeg !== null && /^\d+$/.test(lastSeg)) {
+    qty = Number.parseInt(lastSeg, 10);
+  } else if (lastSeg !== null) {
+    const trailingMatch = lastSeg.match(/\s(\d+)$/);
+    if (trailingMatch) {
+      qty = Number.parseInt(trailingMatch[1], 10);
     }
   }
 
@@ -566,13 +585,41 @@ function extractFlipkartState(
     /shipping\s*\/?\s*customer\s+address/i.test(item.str)
   );
   if (addrHeader) {
-    const stopItems = labelItems.filter(
-      (item) => item.y < addrHeader.y && FLIPKART_ADDRESS_STOP_PATTERN.test(item.str)
+    const sectionStopItems = labelItems.filter(
+      (item) => item.y < addrHeader.y && FLIPKART_SECTION_STOP_PATTERN.test(item.str)
     );
-    const stopY =
-      stopItems.length > 0 ? Math.max(...stopItems.map((item) => item.y)) : -Infinity;
+    const sectionStopY =
+      sectionStopItems.length > 0
+        ? Math.max(...sectionStopItems.map((item) => item.y))
+        : -Infinity;
+
+    const minAddrColX = addrHeader.x - 16;
+    let maxAddrColX = Infinity;
+    let sameColStopY = -Infinity;
+
+    const sidebarCandidates = labelItems.filter(
+      (item) =>
+        item.y <= addrHeader.y + 2 &&
+        item.y > sectionStopY &&
+        FLIPKART_SIDEBAR_STOP_PATTERN.test(item.str)
+    );
+    for (const item of sidebarCandidates) {
+      if (item.x > addrHeader.x + 24) {
+        maxAddrColX = Math.min(maxAddrColX, item.x - 2);
+      } else if (item.x >= minAddrColX && item.y < addrHeader.y) {
+        sameColStopY = Math.max(sameColStopY, item.y);
+      }
+    }
+
+    const stopY = Math.max(sectionStopY, sameColStopY);
     const addrItems = labelItems
-      .filter((item) => item.y <= addrHeader.y + 2 && item.y > stopY + 1)
+      .filter(
+        (item) =>
+          item.y <= addrHeader.y + 2 &&
+          item.y > stopY + 1 &&
+          item.x >= minAddrColX &&
+          item.x < maxAddrColX
+      )
       .sort((a, b) => (Math.abs(b.y - a.y) > 4 ? b.y - a.y : a.x - b.x));
     const fromLabelAddr = extractIndianStateFromAddress(joinNormalized(addrItems));
     if (fromLabelAddr) return fromLabelAddr;
