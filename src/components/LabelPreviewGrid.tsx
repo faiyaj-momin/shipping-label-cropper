@@ -441,42 +441,6 @@ export function LabelPreviewGrid({
         ? 'aspect-[285.5/409]'
         : 'aspect-[2/3]';
 
-  const stickerOpts: FooterStickerOptions | undefined = useMemo(
-    () =>
-      settings.stickerEnabled
-        ? {
-            enabled: true,
-            mode: settings.stickerMode,
-            presetId: settings.stickerPresetId,
-            customDataUrl: settings.stickerCustomDataUrl,
-            renderStyle: settings.stickerRenderStyle,
-            threshold: settings.stickerThreshold,
-            side: settings.stickerSide,
-          }
-        : undefined,
-    [
-      settings.stickerEnabled,
-      settings.stickerMode,
-      settings.stickerPresetId,
-      settings.stickerCustomDataUrl,
-      settings.stickerRenderStyle,
-      settings.stickerThreshold,
-      settings.stickerSide,
-    ]
-  );
-
-  const qrOpts: FooterQrOptions | undefined = useMemo(
-    () =>
-      settings.qrEnabled
-        ? {
-            enabled: true,
-            input: settings.qrInput,
-            caption: settings.qrCaption,
-          }
-        : undefined,
-    [settings.qrEnabled, settings.qrInput, settings.qrCaption]
-  );
-
   return (
     <section aria-label="Label Previews" className="space-y-3">
       <div className="flex items-center justify-between gap-2">
@@ -594,17 +558,6 @@ export function LabelPreviewGrid({
                       language={resolvedLang}
                       messageIndex={label.messageIndex}
                       platform={label.platform}
-                      sticker={
-                        stickerOpts
-                          ? {
-                              ...stickerOpts,
-                              customerState: label.state,
-                              seedIndex: label.messageIndex,
-                            }
-                          : undefined
-                      }
-                      qr={qrOpts}
-                      promoText={settings.promoText}
                       ariaLabel={`Footer preview for label ${index + 1} (${shortLangLabel})`}
                       className="block h-full w-full"
                     />

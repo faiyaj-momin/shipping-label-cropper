@@ -574,8 +574,21 @@ describe('LabelCropperWorkspace', () => {
     getContextSpy.mockRestore();
   });
 
-  it('supports v2 paper sizes, Sticker/QR studio with validation, courier/payment filters, duplicate removal, and Picklist download', async () => {
+  it('supports v2 paper sizes, courier/payment filters, duplicate removal, and Picklist download with Sticker/QR/Promo UI removed', async () => {
     const anchorClickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+
+    // Seed stale localStorage settings from earlier builds to verify legacy values
+    // never show sticker/QR controls or trigger hidden QR validation errors.
+    window.localStorage.setItem(
+      'label-cropper:settings:v1',
+      JSON.stringify({
+        shopName: 'Vistara Textile',
+        stickerEnabled: true,
+        qrEnabled: true,
+        qrInput: '',
+        promoText: 'OLDCOUPON',
+      })
+    );
 
     // Return duplicate orderId across two uploads to test Duplicate Guard
     mockParsePdfFile.mockImplementation(async (_buf, fileName, fileId) => [
@@ -593,31 +606,16 @@ describe('LabelCropperWorkspace', () => {
     fireEvent.click(screen.getByRole('radio', { name: /a4 4-up/i }));
     expect(screen.getByRole('button', { name: /download a4 4-up pdf/i })).toBeInTheDocument();
 
-    // 2. Enable Sticker + switch to Pick Sticker -> Teddy Bears tab -> ASCII Art
-    fireEvent.click(screen.getByRole('switch', { name: /enable footer sticker/i }));
-    fireEvent.click(screen.getByRole('button', { name: /pick sticker/i }));
-    fireEvent.click(screen.getByRole('button', { name: /teddy bears/i }));
-    fireEvent.click(screen.getByRole('button', { name: /heart teddy/i }));
-    fireEvent.change(screen.getByLabelText(/sticker render style/i), {
-      target: { value: 'ascii' },
-    });
+    // 2. Sticker, QR Code, and Promo/Coupon UI controls are retired
+    expect(screen.queryByRole('switch', { name: /enable footer sticker/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: /enable whatsapp support qr/i })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/promo \/ coupon line/i)).not.toBeInTheDocument();
 
-    // 3. Enable QR Code -> blank QR blocks export with validation alert; valid 10-digit WhatsApp clears it
+    // 3. Legacy stored blank QR does NOT block export or raise validation errors
     fireEvent.change(screen.getByRole('textbox', { name: /shop name/i }), {
       target: { value: 'Vistara Textile' },
     });
-    fireEvent.click(screen.getByRole('switch', { name: /enable whatsapp support qr/i }));
-    fireEvent.click(screen.getByRole('button', { name: /download a4 4-up pdf/i }));
-    expect(screen.getByRole('alert')).toHaveTextContent(/whatsapp|url/i);
-
-    fireEvent.change(screen.getByLabelText(/whatsapp number or url/i), {
-      target: { value: '9876543210' },
-    });
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-
-    fireEvent.change(screen.getByLabelText(/promo \/ coupon line/i), {
-      target: { value: 'SAVE10' },
-    });
 
     // 4. Upload two PDFs containing duplicate Order IDs -> banner + Remove Duplicates
     const input = screen.getByTestId('pdf-file-input');
