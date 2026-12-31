@@ -269,7 +269,12 @@ describe('LabelCropperWorkspace', () => {
   });
 
   it('uploads mock PDF batch, renders SKU summary + State->Language preview cards, re-parses on Meesho mode toggle, shuffles, downloads, prints, and clears', async () => {
-    const anchorClickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    const downloadedNames: string[] = [];
+    const anchorClickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(function (this: HTMLAnchorElement) {
+        downloadedNames.push(this.download);
+      });
     render(<LabelCropperWorkspace />);
 
     const fileInput = screen.getByTestId('pdf-file-input');
@@ -340,6 +345,7 @@ describe('LabelCropperWorkspace', () => {
       expect(mockComposeThermalPdf).toHaveBeenCalledTimes(1);
     });
     expect(anchorClickSpy).toHaveBeenCalledTimes(1);
+    expect(downloadedNames[0]).toMatch(/^croplabel_meesho-flipkart_\d{4}-\d{2}-\d{2}\.pdf$/);
     expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
 
     fireEvent.click(screen.getByRole('button', { name: /print/i }));
@@ -575,7 +581,12 @@ describe('LabelCropperWorkspace', () => {
   });
 
   it('supports v2 paper sizes, courier/payment filters, duplicate removal, and Picklist download with Sticker/QR/Promo UI removed', async () => {
-    const anchorClickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    const downloadedNames: string[] = [];
+    const anchorClickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(function (this: HTMLAnchorElement) {
+        downloadedNames.push(this.download);
+      });
 
     // Seed stale localStorage settings from earlier builds to verify legacy values
     // never show sticker/QR controls or trigger hidden QR validation errors.
@@ -639,6 +650,7 @@ describe('LabelCropperWorkspace', () => {
     await waitFor(() => {
       expect(mockBuildPicklistPdf).toHaveBeenCalledTimes(1);
     });
+    expect(downloadedNames[0]).toMatch(/^croplabel_picklist_meesho_\d{4}-\d{2}-\d{2}\.pdf$/);
 
     anchorClickSpy.mockRestore();
   });

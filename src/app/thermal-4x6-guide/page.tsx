@@ -276,7 +276,7 @@ export default function Thermal4x6GuidePage() {
 
       <SeoContentSection
         howToHeading="Step-by-Step Thermal Printer Calibration Checklist"
-        howToIntro="Follow these four quick driver checks once before printing your sorted labels-4x6-sorted.pdf file."
+        howToIntro="Follow these four quick driver checks once before printing your exported CropLabel 4×6 PDF file."
         steps={GUIDE_STEPS}
         languagesHeading="12 Regional Languages Available for Thermal Rating Footers"
         faqsHeading="4×6 Thermal Printing FAQs"
