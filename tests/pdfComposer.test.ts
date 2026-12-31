@@ -440,3 +440,57 @@ describe('fitSkuStampText', () => {
     expect(tinyFit).toEqual({ text: '', fontSize: 6.5, width: 0 });
   });
 });
+
+describe('composeThermalPdf v2 paper sizes, QTY badge, and picklist page', () => {
+  it('supports 4x4 thermal pages, A4 4-up 2x2 grid, QTY > 1 badge, and prepending Picklist as Page 1', async () => {
+    const buffer = await createSyntheticA4PdfBuffer();
+    const sourceFiles = new Map<string, ArrayBuffer>([['file-1', buffer]]);
+    const labels = [
+      makeLabel({ id: 'l1', pageIndex: 0, totalQty: 3, skus: [{ sku: 'SKU_1', qty: 3 }] }),
+      makeLabel({ id: 'l2', pageIndex: 1, totalQty: 1, skus: [{ sku: 'SKU_2', qty: 1 }] }),
+      makeLabel({ id: 'l3', pageIndex: 0, totalQty: 2, skus: [{ sku: 'SKU_3', qty: 2 }] }),
+      makeLabel({ id: 'l4', pageIndex: 1, totalQty: 1, skus: [{ sku: 'SKU_4', qty: 1 }] }),
+      makeLabel({ id: 'l5', pageIndex: 0, totalQty: 1, skus: [{ sku: 'SKU_5', qty: 1 }] }),
+    ];
+
+    const drawTextSpy = vi.spyOn(PDFPage.prototype, 'drawText');
+    try {
+      const bytes4x4 = await composeThermalPdf(
+        sourceFiles,
+        labels.slice(0, 2),
+        makeSettings({
+          paperSize: '4x4',
+          includePicklistPage: true,
+          qtyBadgeEnabled: true,
+          footerEnabled: false,
+        }),
+        async () => ONE_BY_ONE_PNG_BYTES
+      );
+      const doc4x4 = await PDFDocument.load(bytes4x4);
+      expect(doc4x4.getPageCount()).toBe(3);
+      for (const page of doc4x4.getPages()) {
+        expect(page.getSize()).toEqual({ width: 288, height: 288 });
+      }
+      expect(drawTextSpy.mock.calls.some((c) => c[0] === 'QTY: 3')).toBe(true);
+      expect(drawTextSpy.mock.calls.some((c) => c[0] === 'QTY: 1')).toBe(false);
+    } finally {
+      drawTextSpy.mockRestore();
+    }
+
+    const bytesA4 = await composeThermalPdf(
+      sourceFiles,
+      labels,
+      makeSettings({
+        paperSize: 'a4-4up',
+        includePicklistPage: false,
+        footerEnabled: true,
+      }),
+      async () => ONE_BY_ONE_PNG_BYTES
+    );
+    const docA4 = await PDFDocument.load(bytesA4);
+    expect(docA4.getPageCount()).toBe(2);
+    for (const page of docA4.getPages()) {
+      expect(page.getSize()).toEqual({ width: 595, height: 842 });
+    }
+  });
+});
