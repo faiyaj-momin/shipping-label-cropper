@@ -1,27 +1,48 @@
 'use client';
 
-import { Layers, Shuffle, Trash2 } from 'lucide-react';
+import { ClipboardList, Layers, Shuffle, Trash2 } from 'lucide-react';
 import type { SkuSummaryBucket } from '@/lib/labelSort';
+import type { PaymentType } from '@/types/label';
 
 export interface SkuSummaryBarProps {
   buckets: SkuSummaryBucket[];
   totalLabels: number;
+  unfilteredTotal: number;
   fileCount: number;
   platformCounts: { meesho: number; flipkart: number; unknown: number };
+  courierOptions: Array<{ name: string; count: number }>;
+  paymentCounts: { cod: number; prepaid: number; unknown: number };
+  courierFilter: string | 'all';
+  paymentFilter: PaymentType | 'all';
+  onCourierFilterChange: (courier: string | 'all') => void;
+  onPaymentFilterChange: (payment: PaymentType | 'all') => void;
+  onDownloadPicklist: () => void;
   onShuffleAll: () => void;
   onClearAll: () => void;
   footerEnabled: boolean;
+  isBusy?: boolean;
 }
 
 export function SkuSummaryBar({
   buckets,
   totalLabels,
+  unfilteredTotal,
   fileCount,
   platformCounts,
+  courierOptions,
+  paymentCounts,
+  courierFilter,
+  paymentFilter,
+  onCourierFilterChange,
+  onPaymentFilterChange,
+  onDownloadPicklist,
   onShuffleAll,
   onClearAll,
   footerEnabled,
+  isBusy = false,
 }: SkuSummaryBarProps) {
+  const isFiltered = courierFilter !== 'all' || paymentFilter !== 'all';
+
   return (
     <section
       aria-label="SKU Summary"
@@ -30,7 +51,9 @@ export function SkuSummaryBar({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-sm font-bold text-slate-900">
-            {totalLabels} {totalLabels === 1 ? 'Label' : 'Labels'}
+            {isFiltered
+              ? `${totalLabels} of ${unfilteredTotal} Labels`
+              : `${totalLabels} ${totalLabels === 1 ? 'Label' : 'Labels'}`}
           </h2>
           <span className="text-xs text-slate-400">·</span>
           <span className="text-xs font-medium text-slate-600">
@@ -54,7 +77,18 @@ export function SkuSummaryBar({
           )}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={onDownloadPicklist}
+            disabled={isBusy || totalLabels === 0}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+            title="Download standalone packing picklist summary PDF"
+          >
+            <ClipboardList className="h-3.5 w-3.5" aria-hidden="true" />
+            Download Picklist PDF
+          </button>
+
           <button
             type="button"
             onClick={onShuffleAll}
@@ -80,6 +114,86 @@ export function SkuSummaryBar({
           </button>
         </div>
       </div>
+
+      {/* Courier & Payment Filters */}
+      {(courierOptions.length > 0 || paymentCounts.cod > 0 || paymentCounts.prepaid > 0) && (
+        <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2.5">
+          {courierOptions.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by courier">
+              <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 mr-0.5">
+                Courier:
+              </span>
+              <button
+                type="button"
+                onClick={() => onCourierFilterChange('all')}
+                aria-pressed={courierFilter === 'all'}
+                className={[
+                  'rounded-full px-2.5 py-0.5 text-[11px] font-semibold border transition-colors',
+                  courierFilter === 'all'
+                    ? 'border-slate-900 bg-slate-900 text-white'
+                    : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300',
+                ].join(' ')}
+              >
+                All
+              </button>
+              {courierOptions.map((c) => {
+                const active = courierFilter.toLowerCase() === c.name.toLowerCase();
+                return (
+                  <button
+                    key={c.name}
+                    type="button"
+                    onClick={() => onCourierFilterChange(c.name)}
+                    aria-pressed={active}
+                    className={[
+                      'rounded-full px-2.5 py-0.5 text-[11px] font-semibold border transition-colors',
+                      active
+                        ? 'border-slate-900 bg-slate-900 text-white'
+                        : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300',
+                    ].join(' ')}
+                  >
+                    {c.name} ({c.count})
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {(paymentCounts.cod > 0 || paymentCounts.prepaid > 0) && (
+            <div className="flex flex-wrap items-center gap-1.5 sm:ml-auto" role="group" aria-label="Filter by payment">
+              <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 mr-0.5">
+                Payment:
+              </span>
+              {(['all', 'cod', 'prepaid'] as const).map((mode) => {
+                if (mode === 'cod' && paymentCounts.cod === 0) return null;
+                if (mode === 'prepaid' && paymentCounts.prepaid === 0) return null;
+                const active = paymentFilter === mode;
+                const label =
+                  mode === 'all'
+                    ? 'All'
+                    : mode === 'cod'
+                      ? `COD (${paymentCounts.cod})`
+                      : `Prepaid (${paymentCounts.prepaid})`;
+                return (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => onPaymentFilterChange(mode)}
+                    aria-pressed={active}
+                    className={[
+                      'rounded-full px-2.5 py-0.5 text-[11px] font-semibold border transition-colors',
+                      active
+                        ? 'border-slate-900 bg-slate-900 text-white'
+                        : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300',
+                    ].join(' ')}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
 
       {buckets.length > 0 && (
         <div className="flex flex-wrap gap-2">

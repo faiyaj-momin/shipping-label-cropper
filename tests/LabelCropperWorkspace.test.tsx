@@ -6,6 +6,7 @@ import type { ParsedLabelPage } from '@/types/label';
 
 const mockParsePdfFile = vi.fn();
 const mockComposeThermalPdf = vi.fn();
+const mockBuildPicklistPdf = vi.fn().mockResolvedValue(new Uint8Array([37, 80, 68, 70]));
 const mockEnsureLanguageFontsLoaded = vi.fn().mockResolvedValue(undefined);
 const mockDrawFooterOnCanvas = vi.fn();
 const mockRenderFooterCanvasPng = vi.fn().mockResolvedValue({
@@ -30,6 +31,14 @@ vi.mock('@/lib/pdfComposer', async () => {
   return {
     ...actual,
     composeThermalPdf: (...args: unknown[]) => mockComposeThermalPdf(...args),
+  };
+});
+
+vi.mock('@/lib/picklistPdf', async () => {
+  const actual = await vi.importActual<typeof import('@/lib/picklistPdf')>('@/lib/picklistPdf');
+  return {
+    ...actual,
+    buildPicklistPdf: (...args: unknown[]) => mockBuildPicklistPdf(...args),
   };
 });
 
@@ -563,5 +572,74 @@ describe('LabelCropperWorkspace', () => {
     });
 
     getContextSpy.mockRestore();
+  });
+
+  it('supports v2 paper sizes, Sticker/QR studio with validation, courier/payment filters, duplicate removal, and Picklist download', async () => {
+    const anchorClickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+
+    // Return duplicate orderId across two uploads to test Duplicate Guard
+    mockParsePdfFile.mockImplementation(async (_buf, fileName, fileId) => [
+      ...makeMockLabels(fileId, fileName),
+    ]);
+
+    render(<LabelCropperWorkspace />);
+
+    // 1. Paper size 4x4 shows gentle Label Only hint and switches cleanly
+    fireEvent.click(screen.getByRole('radio', { name: /4×4"/i }));
+    expect(screen.getByText(/4×4" is tight for invoices/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /use label only/i }));
+    expect(screen.getByRole('radio', { name: /shipping label only/i })).toBeChecked();
+
+    fireEvent.click(screen.getByRole('radio', { name: /a4 4-up/i }));
+    expect(screen.getByRole('button', { name: /download a4 4-up pdf/i })).toBeInTheDocument();
+
+    // 2. Enable Sticker + switch to ASCII Art & Kaomoji preset
+    fireEvent.click(screen.getByRole('switch', { name: /enable footer sticker/i }));
+    fireEvent.click(screen.getByRole('button', { name: /ascii kaomoji/i }));
+    fireEvent.change(screen.getByLabelText(/sticker render style/i), {
+      target: { value: 'ascii' },
+    });
+
+    // 3. Enable QR Code -> blank QR blocks export with validation alert; valid 10-digit WhatsApp clears it
+    fireEvent.change(screen.getByRole('textbox', { name: /shop name/i }), {
+      target: { value: 'Vistara Textile' },
+    });
+    fireEvent.click(screen.getByRole('switch', { name: /enable whatsapp support qr/i }));
+    fireEvent.click(screen.getByRole('button', { name: /download a4 4-up pdf/i }));
+    expect(screen.getByRole('alert')).toHaveTextContent(/whatsapp|url/i);
+
+    fireEvent.change(screen.getByLabelText(/whatsapp number or url/i), {
+      target: { value: '9876543210' },
+    });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/promo \/ coupon line/i), {
+      target: { value: 'SAVE10' },
+    });
+
+    // 4. Upload two PDFs containing duplicate Order IDs -> banner + Remove Duplicates
+    const input = screen.getByTestId('pdf-file-input');
+    fireEvent.change(input, { target: { files: [createMockPdfFile('batch1.pdf')] } });
+    await waitFor(() => expect(screen.getByText('4×4" Thermal Label Previews'.replace('4×4" Thermal Label', 'A4 4-up Quadrant'))).toBeInTheDocument());
+
+    fireEvent.change(input, { target: { files: [createMockPdfFile('batch2.pdf')] } });
+    await waitFor(() => {
+      expect(screen.getByText(/duplicate order ids detected/i)).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /remove duplicates/i }));
+    expect(screen.queryByText(/duplicate order ids detected/i)).not.toBeInTheDocument();
+
+    // 5. Courier & Payment filters + Picklist download
+    const courierGroup = screen.getByRole('group', { name: /filter by courier/i });
+    fireEvent.click(within(courierGroup).getByRole('button', { name: /valmo/i }));
+    expect(screen.getByText(/1 of 2 labels/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /download picklist pdf/i }));
+    await waitFor(() => {
+      expect(mockBuildPicklistPdf).toHaveBeenCalledTimes(1);
+    });
+
+    anchorClickSpy.mockRestore();
   });
 });

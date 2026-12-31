@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
+  AlertTriangle,
   Download,
   Loader2,
   Printer,
@@ -12,12 +13,16 @@ import { useCropperSettings } from '@/hooks/useCropperSettings';
 import { ensureLanguageFontsLoaded } from '@/lib/fontLoader';
 import { renderFooterCanvasPng } from '@/lib/footerCanvas';
 import {
+  deduplicateByOrderId,
+  filterParsedLabels,
+  findDuplicateOrderIds,
   sortParsedLabels,
   summarizeSkus,
   validateCropSettings,
 } from '@/lib/labelSort';
 import { composeThermalPdf } from '@/lib/pdfComposer';
 import { parsePdfFile } from '@/lib/pdfParser';
+import { buildPicklistPdf } from '@/lib/picklistPdf';
 import {
   pickRandomMessageIndex,
   resolveLanguageForState,
@@ -26,6 +31,7 @@ import type {
   LanguageCode,
   MeeshoCropMode,
   ParsedLabelPage,
+  PaymentType,
   Platform,
 } from '@/types/label';
 import { Dropzone } from './Dropzone';
@@ -59,6 +65,7 @@ export function LabelCropperWorkspace({
   const sourceFilesRef = useRef<Map<string, ArrayBuffer>>(new Map());
   const fileNamesRef = useRef<Map<string, string>>(new Map());
   const shopNameInputRef = useRef<HTMLInputElement | null>(null);
+  const qrInputRef = useRef<HTMLInputElement | null>(null);
   const uploadCounterRef = useRef(0);
   const activeUploadsRef = useRef(0);
   const reparseSeqRef = useRef(0);
@@ -74,18 +81,51 @@ export function LabelCropperWorkspace({
   const [sourceSnapshot, setSourceSnapshot] = useState<Map<string, ArrayBuffer>>(
     () => new Map()
   );
+  const [courierFilter, setCourierFilter] = useState<string | 'all'>('all');
+  const [paymentFilter, setPaymentFilter] = useState<PaymentType | 'all'>('all');
   const [isParsing, setIsParsing] = useState(false);
   const [isReparsing, setIsReparsing] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [parseError, setParseError] = useState<string | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
   const [shopNameTouched, setShopNameTouched] = useState(false);
+  const [qrTouched, setQrTouched] = useState(false);
   const [exportAttempted, setExportAttempted] = useState(false);
   const [previewMessageIndex, setPreviewMessageIndex] = useState(0);
 
+  const duplicateOrderMap = useMemo(() => findDuplicateOrderIds(labels), [labels]);
+
+  const courierOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const label of labels) {
+      const name = label.courier?.trim() || 'Unknown';
+      counts.set(name, (counts.get(name) ?? 0) + 1);
+    }
+    return Array.from(counts.entries())
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([name, count]) => ({ name, count }));
+  }, [labels]);
+
+  const paymentCounts = useMemo(() => {
+    const counts = { cod: 0, prepaid: 0, unknown: 0 };
+    for (const label of labels) {
+      counts[label.paymentType] += 1;
+    }
+    return counts;
+  }, [labels]);
+
+  const filteredLabels = useMemo(
+    () =>
+      filterParsedLabels(labels, {
+        courier: courierFilter,
+        payment: paymentFilter,
+      }),
+    [labels, courierFilter, paymentFilter]
+  );
+
   const orderedLabels = useMemo(
-    () => sortParsedLabels(labels, settings.sortMode),
-    [labels, settings.sortMode]
+    () => sortParsedLabels(filteredLabels, settings.sortMode),
+    [filteredLabels, settings.sortMode]
   );
 
   const skuBuckets = useMemo(
@@ -103,17 +143,33 @@ export function LabelCropperWorkspace({
 
   const showShopNameError = Boolean(
     settings.footerEnabled &&
-      !validation.valid &&
+      validation.shopNameError &&
       (shopNameTouched || exportAttempted)
   );
   const shopNameError = showShopNameError
     ? (validation.shopNameError ?? null)
     : null;
 
+  const showQrError = Boolean(
+    settings.footerEnabled &&
+      settings.qrEnabled &&
+      validation.qrError &&
+      (qrTouched || exportAttempted)
+  );
+  const qrError = showQrError ? (validation.qrError ?? null) : null;
+
   const handleUpdateSetting = useCallback(
     <K extends keyof typeof settings>(key: K, value: (typeof settings)[K]) => {
       if (key === 'shopName') {
         setShopNameTouched(true);
+        setExportError(null);
+      }
+      if (key === 'qrInput') {
+        setQrTouched(true);
+        setExportError(null);
+      }
+      if (key === 'qrEnabled' && value === false) {
+        setQrTouched(false);
         setExportError(null);
       }
       if (key === 'footerEnabled' && value === false) {
@@ -136,135 +192,141 @@ export function LabelCropperWorkspace({
       return;
     }
 
-    const currentLabels = labelsRef.current;
-    const meeshoFileIds = Array.from(
-      new Set(
-        currentLabels
-          .filter((label) => label.platform === 'meesho')
-          .map((label) => label.fileId)
-      )
+    const meeshoFileIds = new Set(
+      labelsRef.current
+        .filter((label) => label.platform === 'meesho')
+        .map((label) => label.fileId)
     );
-    if (meeshoFileIds.length === 0) {
+    if (meeshoFileIds.size === 0) {
       return;
     }
 
-    const seq = ++reparseSeqRef.current;
-    const epoch = sessionEpochRef.current;
-    const nextMode = settings.meeshoMode;
+    const seq = (reparseSeqRef.current += 1);
+    const startedEpoch = sessionEpochRef.current;
+    const modeToUse = settings.meeshoMode;
+
+    let cancelled = false;
     setIsReparsing(true);
-    setParseError(null);
 
     const reparse = async () => {
       try {
         const reparsedByFile = new Map<string, ParsedLabelPage[]>();
+
         for (const fileId of meeshoFileIds) {
           const buffer = sourceFilesRef.current.get(fileId);
-          const fileName = fileNamesRef.current.get(fileId);
-          if (!buffer || !fileName) continue;
+          const fileName = fileNamesRef.current.get(fileId) ?? 'labels.pdf';
+          if (!buffer) continue;
 
-          const parsedPages = await parsePdfFile(
+          const parsed = await parsePdfFile(
             buffer.slice(0),
             fileName,
             fileId,
-            nextMode
+            modeToUse
           );
-          if (seq !== reparseSeqRef.current || epoch !== sessionEpochRef.current) {
+          if (
+            cancelled ||
+            seq !== reparseSeqRef.current ||
+            startedEpoch !== sessionEpochRef.current
+          ) {
             return;
           }
-
-          reparsedByFile.set(fileId, parsedPages);
+          reparsedByFile.set(fileId, parsed);
         }
 
-        if (seq !== reparseSeqRef.current || epoch !== sessionEpochRef.current) {
+        if (
+          cancelled ||
+          seq !== reparseSeqRef.current ||
+          startedEpoch !== sessionEpochRef.current
+        ) {
           return;
         }
 
         setLabels((prev) => {
-          // Read messageIndex from latest state so shuffles/re-rolls during re-parse are preserved.
           const latestMessageIndexById = new Map<string, number>();
-          for (const item of prev) {
-            latestMessageIndexById.set(item.id, item.messageIndex);
+          for (const existing of prev) {
+            latestMessageIndexById.set(existing.id, existing.messageIndex);
           }
 
           const next: ParsedLabelPage[] = [];
-          const emittedFileIds = new Set<string>();
-          for (const item of prev) {
-            const replacement = reparsedByFile.get(item.fileId);
-            if (replacement) {
-              if (!emittedFileIds.has(item.fileId)) {
-                emittedFileIds.add(item.fileId);
+          const replacedFiles = new Set<string>();
+
+          for (const existing of prev) {
+            const replacement = reparsedByFile.get(existing.fileId);
+            if (!replacement) {
+              next.push(existing);
+              continue;
+            }
+            if (!replacedFiles.has(existing.fileId)) {
+              replacedFiles.add(existing.fileId);
+              for (const page of replacement) {
+                const prevMsgIdx = latestMessageIndexById.get(page.id);
                 next.push(
-                  ...replacement.map((page) => {
-                    const prevIndex = latestMessageIndexById.get(page.id);
-                    return prevIndex !== undefined
-                      ? { ...page, messageIndex: prevIndex }
-                      : page;
-                  })
+                  prevMsgIdx !== undefined
+                    ? { ...page, messageIndex: prevMsgIdx }
+                    : page
                 );
               }
-            } else {
-              next.push(item);
             }
           }
           return next;
         });
       } catch (error) {
-        if (seq === reparseSeqRef.current && epoch === sessionEpochRef.current) {
+        if (!cancelled && seq === reparseSeqRef.current) {
           setParseError(
             error instanceof Error
-              ? `Failed to re-crop Meesho PDFs: ${error.message}`
-              : 'Failed to re-crop Meesho PDFs.'
+              ? error.message
+              : 'Failed to re-crop Meesho PDF pages.'
           );
         }
       } finally {
-        if (seq === reparseSeqRef.current && epoch === sessionEpochRef.current) {
+        if (
+          !cancelled &&
+          seq === reparseSeqRef.current &&
+          startedEpoch === sessionEpochRef.current
+        ) {
           setIsReparsing(false);
         }
       }
     };
 
     void reparse();
-  }, [settings.meeshoMode]);
 
-  // Preload webfont when languageMode or loaded labels change while footer is enabled.
-  useEffect(() => {
-    if (!settings.footerEnabled) return;
-    const langs =
-      labels.length > 0
-        ? collectUniqueLanguages(labels, settings.languageMode)
-        : [settings.languageMode === 'auto' ? 'en' : settings.languageMode];
-    void ensureLanguageFontsLoaded(langs);
-  }, [labels, settings.footerEnabled, settings.languageMode]);
+    return () => {
+      cancelled = true;
+    };
+  }, [settings.meeshoMode]);
 
   const handleFilesSelected = useCallback(
     async (files: File[]) => {
+      if (files.length === 0) return;
+
       const startedEpoch = sessionEpochRef.current;
       activeUploadsRef.current += 1;
       setIsParsing(true);
       setParseError(null);
       setExportError(null);
 
-      interface PendingParsedFile {
-        fileId: string;
-        fileName: string;
-        buffer: ArrayBuffer;
-        modeUsed: MeeshoCropMode;
-        pages: ParsedLabelPage[];
-      }
-
-      const pendingFiles: PendingParsedFile[] = [];
-      const failedFiles: string[] = [];
-
       try {
+        interface StagedFile {
+          fileId: string;
+          fileName: string;
+          buffer: ArrayBuffer;
+          pages: ParsedLabelPage[];
+          parsedWithMode: MeeshoCropMode;
+        }
+
+        const pendingFiles: StagedFile[] = [];
+        const failedFiles: string[] = [];
+
         for (const file of files) {
           if (sessionEpochRef.current !== startedEpoch) return;
-          const fileId = `file-${Date.now()}-${uploadCounterRef.current++}`;
+          const fileId = `pdf-${(uploadCounterRef.current += 1)}`;
+          const modeUsed = latestMeeshoModeRef.current;
           try {
             const buffer = await file.arrayBuffer();
             if (sessionEpochRef.current !== startedEpoch) return;
 
-            let modeUsed = latestMeeshoModeRef.current;
-            let parsedPages = await parsePdfFile(
+            let pages = await parsePdfFile(
               buffer.slice(0),
               file.name,
               fileId,
@@ -272,76 +334,70 @@ export function LabelCropperWorkspace({
             );
             if (sessionEpochRef.current !== startedEpoch) return;
 
-            // If meeshoMode changed while parsing this file, re-parse before committing.
-            while (
-              parsedPages.some((page) => page.platform === 'meesho') &&
-              latestMeeshoModeRef.current !== modeUsed
+            let finalMode = modeUsed;
+            if (
+              latestMeeshoModeRef.current !== modeUsed &&
+              pages.some((p) => p.platform === 'meesho')
             ) {
-              modeUsed = latestMeeshoModeRef.current;
-              parsedPages = await parsePdfFile(
+              const prevMsgById = new Map(pages.map((p) => [p.id, p.messageIndex]));
+              finalMode = latestMeeshoModeRef.current;
+              const reparsed = await parsePdfFile(
                 buffer.slice(0),
                 file.name,
                 fileId,
-                modeUsed
+                finalMode
               );
               if (sessionEpochRef.current !== startedEpoch) return;
+              pages = reparsed.map((p) => {
+                const idx = prevMsgById.get(p.id);
+                return idx !== undefined ? { ...p, messageIndex: idx } : p;
+              });
             }
 
             pendingFiles.push({
               fileId,
               fileName: file.name,
               buffer,
-              modeUsed,
-              pages: parsedPages,
+              pages,
+              parsedWithMode: finalMode,
             });
           } catch {
-            if (sessionEpochRef.current !== startedEpoch) return;
             failedFiles.push(file.name);
           }
         }
 
-        // Reconcile earlier files in a multi-file batch if meeshoMode toggled while later files parsed.
-        let needsReconcile = pendingFiles.some(
-          (entry) =>
-            entry.pages.some((page) => page.platform === 'meesho') &&
-            entry.modeUsed !== latestMeeshoModeRef.current
-        );
-        while (needsReconcile) {
-          const targetMode = latestMeeshoModeRef.current;
-          for (const entry of pendingFiles) {
-            if (
-              entry.pages.some((page) => page.platform === 'meesho') &&
-              entry.modeUsed !== targetMode
-            ) {
-              try {
-                const reparsed = await parsePdfFile(
-                  entry.buffer.slice(0),
-                  entry.fileName,
-                  entry.fileId,
-                  targetMode
-                );
-                if (sessionEpochRef.current !== startedEpoch) return;
-                entry.modeUsed = targetMode;
-                entry.pages = reparsed;
-              } catch {
-                if (sessionEpochRef.current !== startedEpoch) return;
-                failedFiles.push(entry.fileName);
-                entry.pages = [];
-              }
+        if (sessionEpochRef.current !== startedEpoch) return;
+
+        for (const entry of pendingFiles) {
+          if (
+            entry.parsedWithMode !== latestMeeshoModeRef.current &&
+            entry.pages.some((p) => p.platform === 'meesho')
+          ) {
+            const prevMsgById = new Map(entry.pages.map((p) => [p.id, p.messageIndex]));
+            const targetMode = latestMeeshoModeRef.current;
+            try {
+              const reparsed = await parsePdfFile(
+                entry.buffer.slice(0),
+                entry.fileName,
+                entry.fileId,
+                targetMode
+              );
+              if (sessionEpochRef.current !== startedEpoch) return;
+              entry.pages = reparsed.map((p) => {
+                const idx = prevMsgById.get(p.id);
+                return idx !== undefined ? { ...p, messageIndex: idx } : p;
+              });
+              entry.parsedWithMode = targetMode;
+            } catch {
+              // Keep initial parsed pages if reconcile fails.
             }
           }
-          needsReconcile = pendingFiles.some(
-            (entry) =>
-              entry.pages.some((page) => page.platform === 'meesho') &&
-              entry.modeUsed !== latestMeeshoModeRef.current
-          );
         }
 
         if (sessionEpochRef.current !== startedEpoch) return;
 
         const newlyParsed: ParsedLabelPage[] = [];
         for (const entry of pendingFiles) {
-          if (entry.pages.length === 0) continue;
           sourceFilesRef.current.set(entry.fileId, entry.buffer);
           fileNamesRef.current.set(entry.fileId, entry.fileName);
           newlyParsed.push(...entry.pages);
@@ -379,14 +435,8 @@ export function LabelCropperWorkspace({
       setLabels((prev) =>
         prev.map((label) => {
           if (label.id !== labelId) return label;
-          const lang = resolveLanguageForState(
-            label.state,
-            settings.languageMode
-          );
-          return {
-            ...label,
-            messageIndex: pickRandomMessageIndex(lang),
-          };
+          const lang = resolveLanguageForState(label.state, settings.languageMode);
+          return { ...label, messageIndex: pickRandomMessageIndex(lang) };
         })
       );
     },
@@ -396,17 +446,15 @@ export function LabelCropperWorkspace({
   const handleShuffleAll = useCallback(() => {
     setLabels((prev) =>
       prev.map((label) => {
-        const lang = resolveLanguageForState(
-          label.state,
-          settings.languageMode
-        );
-        return {
-          ...label,
-          messageIndex: pickRandomMessageIndex(lang),
-        };
+        const lang = resolveLanguageForState(label.state, settings.languageMode);
+        return { ...label, messageIndex: pickRandomMessageIndex(lang) };
       })
     );
   }, [settings.languageMode]);
+
+  const handleRemoveDuplicates = useCallback(() => {
+    setLabels((prev) => deduplicateByOrderId(prev).uniqueLabels);
+  }, []);
 
   const handleClearAll = useCallback(() => {
     sessionEpochRef.current += 1;
@@ -414,8 +462,10 @@ export function LabelCropperWorkspace({
     activeUploadsRef.current = 0;
     sourceFilesRef.current.clear();
     fileNamesRef.current.clear();
-    setSourceSnapshot(new Map());
     setLabels([]);
+    setSourceSnapshot(new Map());
+    setCourierFilter('all');
+    setPaymentFilter('all');
     setParseError(null);
     setExportError(null);
     setExportAttempted(false);
@@ -428,12 +478,16 @@ export function LabelCropperWorkspace({
     if (!check.valid) {
       setExportAttempted(true);
       setExportError(null);
-      shopNameInputRef.current?.focus();
+      if (check.shopNameError) {
+        shopNameInputRef.current?.focus();
+      } else if (check.qrError) {
+        qrInputRef.current?.focus();
+      }
       return null;
     }
 
     if (orderedLabels.length === 0) {
-      setExportError('Please upload at least one PDF label file first.');
+      setExportError('No labels match the current upload/filter selection.');
       return null;
     }
 
@@ -467,11 +521,48 @@ export function LabelCropperWorkspace({
           language,
           messageIndex: label.messageIndex,
           platform: label.platform,
+          sticker: settings.stickerEnabled
+            ? {
+                enabled: true,
+                mode: settings.stickerMode,
+                presetId: settings.stickerPresetId,
+                customDataUrl: settings.stickerCustomDataUrl,
+                renderStyle: settings.stickerRenderStyle,
+                threshold: settings.stickerThreshold,
+                side: settings.stickerSide,
+              }
+            : undefined,
+          qr: settings.qrEnabled
+            ? {
+                enabled: true,
+                input: settings.qrInput,
+                caption: settings.qrCaption,
+              }
+            : undefined,
+          promoText: settings.promoText,
         });
         return pngBytes;
       }
     );
   }, [orderedLabels, settings]);
+
+  const triggerBlobDownload = (bytes: Uint8Array, fileName: string) => {
+    const blob = new Blob([new Uint8Array(bytes)], {
+      type: 'application/pdf',
+    });
+    const blobUrl = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = blobUrl;
+    anchor.download = fileName;
+    anchor.style.display = 'none';
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+
+    setTimeout(() => {
+      URL.revokeObjectURL(blobUrl);
+    }, 1500);
+  };
 
   const handleDownload = useCallback(async () => {
     setIsExporting(true);
@@ -479,31 +570,39 @@ export function LabelCropperWorkspace({
       const pdfBytes = await buildComposedPdf();
       if (!pdfBytes) return;
 
-      const blob = new Blob([new Uint8Array(pdfBytes)], {
-        type: 'application/pdf',
-      });
-      const blobUrl = URL.createObjectURL(blob);
-      const anchor = document.createElement('a');
-      anchor.href = blobUrl;
-      anchor.download = 'labels-4x6-sorted.pdf';
-      anchor.style.display = 'none';
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-
-      setTimeout(() => {
-        URL.revokeObjectURL(blobUrl);
-      }, 1500);
+      const fileName =
+        settings.paperSize === '4x4'
+          ? 'labels-4x4-sorted.pdf'
+          : settings.paperSize === 'a4-4up'
+            ? 'labels-a4-4up-sorted.pdf'
+            : 'labels-4x6-sorted.pdf';
+      triggerBlobDownload(pdfBytes, fileName);
     } catch (error) {
       setExportError(
         error instanceof Error
           ? error.message
-          : 'Failed to generate the 4×6 thermal PDF.'
+          : 'Failed to generate the thermal PDF.'
       );
     } finally {
       setIsExporting(false);
     }
-  }, [buildComposedPdf]);
+  }, [buildComposedPdf, settings.paperSize]);
+
+  const handleDownloadPicklist = useCallback(async () => {
+    if (orderedLabels.length === 0) return;
+    setIsExporting(true);
+    setExportError(null);
+    try {
+      const bytes = await buildPicklistPdf(orderedLabels, settings.paperSize);
+      triggerBlobDownload(bytes, 'packing-picklist.pdf');
+    } catch (error) {
+      setExportError(
+        error instanceof Error ? error.message : 'Failed to generate the picklist PDF.'
+      );
+    } finally {
+      setIsExporting(false);
+    }
+  }, [orderedLabels, settings.paperSize]);
 
   const handlePrint = useCallback(async () => {
     setIsExporting(true);
@@ -549,7 +648,7 @@ export function LabelCropperWorkspace({
       setExportError(
         error instanceof Error
           ? error.message
-          : 'Failed to prepare the 4×6 thermal PDF for printing.'
+          : 'Failed to prepare the thermal PDF for printing.'
       );
     } finally {
       setIsExporting(false);
@@ -578,6 +677,12 @@ export function LabelCropperWorkspace({
 
   const isBusy = isParsing || isReparsing || isExporting;
   const fileCount = sourceSnapshot.size;
+  const downloadCtaLabel =
+    settings.paperSize === '4x4'
+      ? 'Download 4×4 PDF'
+      : settings.paperSize === 'a4-4up'
+        ? 'Download A4 4-up PDF'
+        : 'Download 4×6 PDF';
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8 space-y-6">
@@ -596,8 +701,8 @@ export function LabelCropperWorkspace({
                 : 'Meesho & Flipkart Thermal Label Cropper'}
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Auto-crop A4 shipping labels to 4×6&quot;, sort Multi-SKU first, stamp SKUs,
-            and add regional rating footers in 12 Indian languages.
+            Crop A4 labels to 4×6&quot;, 4×4&quot;, or A4 4-up, sort Multi-SKU first,
+            and stamp WhatsApp ASCII stickers, QR codes, and regional rating footers.
           </p>
         </div>
 
@@ -614,7 +719,7 @@ export function LabelCropperWorkspace({
               <Download className="h-4 w-4" aria-hidden="true" />
             )}
             <span>
-              Download 4×6 PDF
+              {downloadCtaLabel}
               {orderedLabels.length > 0 ? ` (${orderedLabels.length})` : ''}
             </span>
           </button>
@@ -632,7 +737,7 @@ export function LabelCropperWorkspace({
       </header>
 
       {/* Main Two-Column Workspace */}
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[350px_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[360px_minmax(0,1fr)]">
         <div className="lg:sticky lg:top-6">
           <SettingsPanel
             settings={settings}
@@ -640,6 +745,9 @@ export function LabelCropperWorkspace({
             shopNameError={shopNameError}
             shopNameInputRef={shopNameInputRef}
             onShopNameBlur={() => setShopNameTouched(true)}
+            qrError={qrError}
+            qrInputRef={qrInputRef}
+            onQrInputBlur={() => setQrTouched(true)}
             previewPlatform={previewPlatform}
             previewState={previewState}
             previewMessageIndex={activePreviewMessageIndex}
@@ -667,6 +775,34 @@ export function LabelCropperWorkspace({
             </div>
           )}
 
+          {duplicateOrderMap.size > 0 && (
+            <div
+              role="status"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950"
+            >
+              <div className="flex items-start gap-2">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
+                <div>
+                  <p className="font-bold">
+                    Duplicate Order IDs detected ({duplicateOrderMap.size})
+                  </p>
+                  <p className="mt-0.5 text-amber-800">
+                    Repeated Order IDs:{' '}
+                    {Array.from(duplicateOrderMap.keys()).slice(0, 5).join(', ')}
+                    {duplicateOrderMap.size > 5 ? '…' : ''}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleRemoveDuplicates}
+                className="rounded-lg border border-amber-400 bg-white px-3 py-1.5 text-xs font-bold text-amber-950 hover:bg-amber-100"
+              >
+                Remove Duplicates
+              </button>
+            </div>
+          )}
+
           {exportError && (
             <p
               role="alert"
@@ -677,24 +813,39 @@ export function LabelCropperWorkspace({
             </p>
           )}
 
-          {orderedLabels.length > 0 && (
+          {labels.length > 0 && (
             <>
               <SkuSummaryBar
                 buckets={skuBuckets}
                 totalLabels={orderedLabels.length}
+                unfilteredTotal={labels.length}
                 fileCount={fileCount}
                 platformCounts={platformCounts}
+                courierOptions={courierOptions}
+                paymentCounts={paymentCounts}
+                courierFilter={courierFilter}
+                paymentFilter={paymentFilter}
+                onCourierFilterChange={setCourierFilter}
+                onPaymentFilterChange={setPaymentFilter}
+                onDownloadPicklist={() => void handleDownloadPicklist()}
                 onShuffleAll={handleShuffleAll}
                 onClearAll={handleClearAll}
                 footerEnabled={settings.footerEnabled}
+                isBusy={isBusy}
               />
 
-              <LabelPreviewGrid
-                labels={orderedLabels}
-                sourceFiles={sourceSnapshot}
-                settings={settings}
-                onRerollMessage={handleRerollMessage}
-              />
+              {orderedLabels.length > 0 ? (
+                <LabelPreviewGrid
+                  labels={orderedLabels}
+                  sourceFiles={sourceSnapshot}
+                  settings={settings}
+                  onRerollMessage={handleRerollMessage}
+                />
+              ) : (
+                <p className="rounded-xl border border-dashed border-slate-300 bg-white px-4 py-8 text-center text-sm text-slate-500">
+                  No labels match the active Courier / Payment filter.
+                </p>
+              )}
             </>
           )}
         </div>

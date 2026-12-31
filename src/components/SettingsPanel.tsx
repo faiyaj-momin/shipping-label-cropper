@@ -1,20 +1,26 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
   AlertCircle,
   Loader2,
+  QrCode,
   RefreshCw,
   Shuffle,
   SlidersHorizontal,
+  Sparkles,
   Star,
+  Upload,
 } from 'lucide-react';
+import type { FooterQrOptions, FooterStickerOptions } from '@/lib/footerCanvas';
 import { getAllLanguages, resolveLanguageForState } from '@/lib/stateLanguage';
+import { getStickerPresets, prepareCustomStickerDataUrl } from '@/lib/stickerEngine';
 import type {
   CropSettings,
   FooterFontSize,
   FooterStyle,
   MeeshoCropMode,
+  PaperSize,
   Platform,
   SortMode,
 } from '@/types/label';
@@ -29,6 +35,9 @@ export interface SettingsPanelProps {
   shopNameError: string | null;
   shopNameInputRef: React.RefObject<HTMLInputElement | null>;
   onShopNameBlur?: () => void;
+  qrError?: string | null;
+  qrInputRef?: React.RefObject<HTMLInputElement | null>;
+  onQrInputBlur?: () => void;
   previewPlatform?: Platform;
   previewState?: string | null;
   previewMessageIndex?: number;
@@ -37,6 +46,12 @@ export interface SettingsPanelProps {
   onShuffleAll?: () => void;
   isReparsing?: boolean;
 }
+
+const PAPER_SIZE_OPTIONS: Array<{ value: PaperSize; label: string; hint: string }> = [
+  { value: '4x6', label: '4×6"', hint: 'Standard' },
+  { value: '4x4', label: '4×4"', hint: 'Square' },
+  { value: 'a4-4up', label: 'A4 4-up', hint: '4/sheet' },
+];
 
 const MEESHO_MODE_OPTIONS: Array<{
   value: MeeshoCropMode;
@@ -92,6 +107,9 @@ export function SettingsPanel({
   shopNameError,
   shopNameInputRef,
   onShopNameBlur,
+  qrError = null,
+  qrInputRef,
+  onQrInputBlur,
   previewPlatform = 'meesho',
   previewState = null,
   previewMessageIndex = 0,
@@ -100,7 +118,9 @@ export function SettingsPanel({
   onShuffleAll,
   isReparsing = false,
 }: SettingsPanelProps) {
+  const [stickerUploadError, setStickerUploadError] = useState<string | null>(null);
   const languages = useMemo(() => getAllLanguages(), []);
+  const stickerPresets = useMemo(() => getStickerPresets(), []);
   const previewLanguage = useMemo(
     () => resolveLanguageForState(previewState, settings.languageMode),
     [previewState, settings.languageMode]
@@ -109,6 +129,65 @@ export function SettingsPanel({
     () => languages.find((lang) => lang.code === previewLanguage),
     [languages, previewLanguage]
   );
+
+  const previewStickerOpts: FooterStickerOptions | undefined = useMemo(
+    () =>
+      settings.stickerEnabled
+        ? {
+            enabled: true,
+            mode: settings.stickerMode,
+            presetId: settings.stickerPresetId,
+            customDataUrl: settings.stickerCustomDataUrl,
+            renderStyle: settings.stickerRenderStyle,
+            threshold: settings.stickerThreshold,
+            side: settings.stickerSide,
+          }
+        : undefined,
+    [
+      settings.stickerEnabled,
+      settings.stickerMode,
+      settings.stickerPresetId,
+      settings.stickerCustomDataUrl,
+      settings.stickerRenderStyle,
+      settings.stickerThreshold,
+      settings.stickerSide,
+    ]
+  );
+
+  const previewQrOpts: FooterQrOptions | undefined = useMemo(
+    () =>
+      settings.qrEnabled
+        ? {
+            enabled: true,
+            input: settings.qrInput,
+            caption: settings.qrCaption,
+          }
+        : undefined,
+    [settings.qrEnabled, settings.qrInput, settings.qrCaption]
+  );
+
+  const handleStickerFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setStickerUploadError(null);
+    try {
+      const dataUrl = await prepareCustomStickerDataUrl(file);
+      onUpdateSetting('stickerCustomDataUrl', dataUrl);
+      onUpdateSetting('stickerMode', 'custom');
+    } catch (err) {
+      setStickerUploadError(
+        err instanceof Error ? err.message : 'Could not load that image as a sticker.'
+      );
+    }
+  };
+
+  const paperBadgeLabel =
+    settings.paperSize === '4x4'
+      ? '4×4" Thermal'
+      : settings.paperSize === 'a4-4up'
+        ? 'A4 4-up'
+        : '4×6" Thermal';
 
   return (
     <aside
@@ -123,9 +202,62 @@ export function SettingsPanel({
           </h2>
         </div>
         <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
-          4×6&quot; Thermal
+          {paperBadgeLabel}
         </span>
       </div>
+
+      {/* Paper Size Presets */}
+      <fieldset className="space-y-1.5">
+        <legend className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+          Paper Size
+        </legend>
+        <div className="grid grid-cols-3 gap-2">
+          {PAPER_SIZE_OPTIONS.map((option) => {
+            const selected = settings.paperSize === option.value;
+            return (
+              <label
+                key={option.value}
+                className={[
+                  'flex cursor-pointer flex-col items-center rounded-lg border px-2 py-2 text-center transition-colors focus-within:ring-2 focus-within:ring-slate-900/30',
+                  selected
+                    ? 'border-slate-900 bg-slate-900 text-white'
+                    : 'border-slate-200 bg-slate-50/70 text-slate-800 hover:border-slate-300',
+                ].join(' ')}
+              >
+                <input
+                  type="radio"
+                  name="paperSize"
+                  value={option.value}
+                  checked={selected}
+                  onChange={() => onUpdateSetting('paperSize', option.value)}
+                  className="sr-only"
+                />
+                <span className="text-xs font-bold leading-tight">{option.label}</span>
+                <span
+                  className={[
+                    'mt-0.5 text-[10px] leading-tight',
+                    selected ? 'text-slate-300' : 'text-slate-500',
+                  ].join(' ')}
+                >
+                  {option.hint}
+                </span>
+              </label>
+            );
+          })}
+        </div>
+        {settings.paperSize === '4x4' && settings.meeshoMode === 'label-invoice' && (
+          <div className="flex items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-900">
+            <span>4×4&quot; is tight for invoices.</span>
+            <button
+              type="button"
+              onClick={() => onUpdateSetting('meeshoMode', 'label-only')}
+              className="shrink-0 font-bold underline hover:text-amber-950"
+            >
+              Use Label Only
+            </button>
+          </div>
+        )}
+      </fieldset>
 
       {/* Meesho Crop Mode */}
       <fieldset className="space-y-2">
@@ -145,7 +277,7 @@ export function SettingsPanel({
               <label
                 key={option.value}
                 className={[
-                  'flex cursor-pointer items-start gap-2.5 rounded-xl border px-3 py-2.5 transition-colors',
+                  'flex cursor-pointer items-start gap-2.5 rounded-xl border px-3 py-2.5 transition-colors focus-within:ring-2 focus-within:ring-slate-900/30',
                   selected
                     ? 'border-slate-900 bg-slate-900 text-white'
                     : 'border-slate-200 bg-slate-50/70 text-slate-800 hover:border-slate-300',
@@ -203,35 +335,88 @@ export function SettingsPanel({
         >
           <option value="sku-asc">Multi-SKU First + SKU A → Z</option>
           <option value="sku-desc">Multi-SKU First + SKU Z → A</option>
+          <option value="courier-sku-asc">Courier → Multi-SKU → SKU A → Z</option>
           <option value="original">Original Order</option>
         </select>
       </div>
 
-      {/* Bottom-Left SKU Stamp Toggle */}
-      <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2.5">
-        <span className="min-w-0">
-          <span className="block text-xs font-semibold text-slate-900">
-            Bottom-Left SKU Stamp
+      {/* Packing Stamps & Picklist Toggles */}
+      <div className="space-y-2">
+        <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2">
+          <span className="min-w-0">
+            <span className="block text-xs font-semibold text-slate-900">
+              Bottom-Left SKU Stamp
+            </span>
+            <span className="block text-[11px] text-slate-500">
+              Prints SKU &amp; qty along bottom margin
+            </span>
           </span>
-          <span className="block text-[11px] text-slate-500">
-            Prints SKU &amp; qty along bottom margin
+          <span className="relative inline-flex shrink-0 items-center">
+            <input
+              type="checkbox"
+              role="switch"
+              aria-label="Bottom-Left SKU Stamp"
+              checked={settings.skuStampEnabled}
+              onChange={(event) =>
+                onUpdateSetting('skuStampEnabled', event.target.checked)
+              }
+              className="peer sr-only"
+            />
+            <span className="h-5 w-9 rounded-full bg-slate-300 transition-colors peer-checked:bg-slate-900 peer-focus-visible:ring-2 peer-focus-visible:ring-slate-900/30" />
+            <span className="pointer-events-none absolute left-0.5 h-4 w-4 rounded-full bg-white shadow-xs transition-transform peer-checked:translate-x-4" />
           </span>
-        </span>
-        <span className="relative inline-flex shrink-0 items-center">
-          <input
-            type="checkbox"
-            role="switch"
-            aria-label="Bottom-Left SKU Stamp"
-            checked={settings.skuStampEnabled}
-            onChange={(event) =>
-              onUpdateSetting('skuStampEnabled', event.target.checked)
-            }
-            className="peer sr-only"
-          />
-          <span className="h-5 w-9 rounded-full bg-slate-300 transition-colors peer-checked:bg-slate-900 peer-focus-visible:ring-2 peer-focus-visible:ring-slate-900/30" />
-          <span className="pointer-events-none absolute left-0.5 h-4 w-4 rounded-full bg-white shadow-xs transition-transform peer-checked:translate-x-4" />
-        </span>
-      </label>
+        </label>
+
+        <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2">
+          <span className="min-w-0">
+            <span className="block text-xs font-semibold text-slate-900">
+              Bold [QTY &gt; 1] Badge
+            </span>
+            <span className="block text-[11px] text-slate-500">
+              Highlights multi-piece orders on bottom-right
+            </span>
+          </span>
+          <span className="relative inline-flex shrink-0 items-center">
+            <input
+              type="checkbox"
+              role="switch"
+              aria-label="Bold QTY Warning Badge"
+              checked={settings.qtyBadgeEnabled}
+              onChange={(event) =>
+                onUpdateSetting('qtyBadgeEnabled', event.target.checked)
+              }
+              className="peer sr-only"
+            />
+            <span className="h-5 w-9 rounded-full bg-slate-300 transition-colors peer-checked:bg-slate-900 peer-focus-visible:ring-2 peer-focus-visible:ring-slate-900/30" />
+            <span className="pointer-events-none absolute left-0.5 h-4 w-4 rounded-full bg-white shadow-xs transition-transform peer-checked:translate-x-4" />
+          </span>
+        </label>
+
+        <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2">
+          <span className="min-w-0">
+            <span className="block text-xs font-semibold text-slate-900">
+              Include Picklist as Page 1
+            </span>
+            <span className="block text-[11px] text-slate-500">
+              Prepend SKU pick summary to main PDF
+            </span>
+          </span>
+          <span className="relative inline-flex shrink-0 items-center">
+            <input
+              type="checkbox"
+              role="switch"
+              aria-label="Include Picklist as Page 1"
+              checked={settings.includePicklistPage}
+              onChange={(event) =>
+                onUpdateSetting('includePicklistPage', event.target.checked)
+              }
+              className="peer sr-only"
+            />
+            <span className="h-5 w-9 rounded-full bg-slate-300 transition-colors peer-checked:bg-slate-900 peer-focus-visible:ring-2 peer-focus-visible:ring-slate-900/30" />
+            <span className="pointer-events-none absolute left-0.5 h-4 w-4 rounded-full bg-white shadow-xs transition-transform peer-checked:translate-x-4" />
+          </span>
+        </label>
+      </div>
 
       {/* Shop Name & Rating Footer Toggle + Controls */}
       <div className="space-y-4 border-t border-slate-100 pt-4">
@@ -241,7 +426,7 @@ export function SettingsPanel({
               Shop Name &amp; Rating Footer
             </span>
             <span className="block text-[11px] text-slate-500">
-              Localized thank-you &amp; 5-star review card
+              Localized thank-you, sticker &amp; QR studio
             </span>
           </span>
           <span className="relative inline-flex shrink-0 items-center">
@@ -314,7 +499,7 @@ export function SettingsPanel({
                     <label
                       key={option.value}
                       className={[
-                        'flex cursor-pointer flex-col rounded-lg border px-2.5 py-2 transition-colors',
+                        'flex cursor-pointer flex-col rounded-lg border px-2.5 py-2 transition-colors focus-within:ring-2 focus-within:ring-slate-900/30',
                         selected
                           ? 'border-slate-900 bg-slate-900 text-white'
                           : 'border-slate-200 bg-slate-50/70 text-slate-800 hover:border-slate-300',
@@ -472,6 +657,250 @@ export function SettingsPanel({
               </select>
             </div>
 
+            {/* WhatsApp / ASCII Sticker Studio */}
+            <div className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+              <label className="flex cursor-pointer items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-900">
+                  <Sparkles className="h-3.5 w-3.5 text-slate-700" aria-hidden="true" />
+                  <span>WhatsApp / ASCII Sticker</span>
+                </span>
+                <span className="relative inline-flex shrink-0 items-center">
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    aria-label="Enable Footer Sticker"
+                    checked={settings.stickerEnabled}
+                    onChange={(event) =>
+                      onUpdateSetting('stickerEnabled', event.target.checked)
+                    }
+                    className="peer sr-only"
+                  />
+                  <span className="h-5 w-9 rounded-full bg-slate-300 transition-colors peer-checked:bg-slate-900 peer-focus-visible:ring-2 peer-focus-visible:ring-slate-900/30" />
+                  <span className="pointer-events-none absolute left-0.5 h-4 w-4 rounded-full bg-white shadow-xs transition-transform peer-checked:translate-x-4" />
+                </span>
+              </label>
+
+              {settings.stickerEnabled && (
+                <div className="space-y-2.5 pt-1">
+                  {/* Preset vs Upload */}
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {(['preset', 'custom'] as const).map((mode) => (
+                      <button
+                        key={mode}
+                        type="button"
+                        onClick={() => onUpdateSetting('stickerMode', mode)}
+                        className={[
+                          'rounded-md border px-2 py-1 text-[11px] font-semibold transition-colors',
+                          settings.stickerMode === mode
+                            ? 'border-slate-900 bg-slate-900 text-white'
+                            : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300',
+                        ].join(' ')}
+                      >
+                        {mode === 'preset' ? 'Built-in Gallery' : 'Upload Image'}
+                      </button>
+                    ))}
+                  </div>
+
+                  {settings.stickerMode === 'preset' ? (
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {stickerPresets.map((preset) => {
+                        const active = settings.stickerPresetId === preset.id;
+                        return (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            onClick={() => onUpdateSetting('stickerPresetId', preset.id)}
+                            className={[
+                              'rounded-lg border px-2 py-1.5 text-left transition-colors',
+                              active
+                                ? 'border-slate-900 bg-slate-900 text-white'
+                                : 'border-slate-200 bg-white text-slate-800 hover:border-slate-300',
+                            ].join(' ')}
+                          >
+                            <span className="block text-[10px] font-mono opacity-80">
+                              {preset.previewTag}
+                            </span>
+                            <span className="block text-[11px] font-semibold leading-tight">
+                              {preset.label}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="space-y-1.5">
+                      <label className="flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-dashed border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 hover:border-slate-400">
+                        <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>
+                          {settings.stickerCustomDataUrl
+                            ? 'Replace Sticker (.webp / .png / .jpg)'
+                            : 'Upload WhatsApp Sticker / Logo'}
+                        </span>
+                        <input
+                          type="file"
+                          accept="image/png,image/webp,image/jpeg"
+                          onChange={(e) => void handleStickerFileChange(e)}
+                          className="sr-only"
+                        />
+                      </label>
+                      {settings.stickerCustomDataUrl && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onUpdateSetting('stickerCustomDataUrl', null);
+                            onUpdateSetting('stickerMode', 'preset');
+                          }}
+                          className="text-[11px] font-medium text-red-600 hover:underline"
+                        >
+                          Remove uploaded image
+                        </button>
+                      )}
+                      {stickerUploadError && (
+                        <p className="text-[11px] font-medium text-red-600">
+                          {stickerUploadError}
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Render Style (Dither vs ASCII) & Side */}
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <select
+                      aria-label="Sticker Render Style"
+                      value={settings.stickerRenderStyle}
+                      onChange={(e) =>
+                        onUpdateSetting(
+                          'stickerRenderStyle',
+                          e.target.value as CropSettings['stickerRenderStyle']
+                        )
+                      }
+                      className="rounded-md border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold text-slate-800"
+                    >
+                      <option value="dither">Thermal Dither</option>
+                      <option value="ascii">ASCII Art</option>
+                    </select>
+
+                    <select
+                      aria-label="Sticker Side"
+                      value={settings.stickerSide}
+                      onChange={(e) =>
+                        onUpdateSetting(
+                          'stickerSide',
+                          e.target.value as CropSettings['stickerSide']
+                        )
+                      }
+                      className="rounded-md border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold text-slate-800"
+                    >
+                      <option value="left">Left Side</option>
+                      <option value="right">Right Side</option>
+                    </select>
+                  </div>
+
+                  {settings.stickerMode === 'custom' && (
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10px] font-semibold text-slate-600">
+                        Contrast
+                      </span>
+                      <input
+                        type="range"
+                        aria-label="Sticker contrast threshold"
+                        min={40}
+                        max={220}
+                        step={4}
+                        value={settings.stickerThreshold}
+                        onChange={(e) =>
+                          onUpdateSetting('stickerThreshold', Number(e.target.value))
+                        }
+                        className="h-1 flex-1 cursor-pointer accent-slate-900"
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* WhatsApp / Support QR Code */}
+            <div className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+              <label className="flex cursor-pointer items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-900">
+                  <QrCode className="h-3.5 w-3.5 text-slate-700" aria-hidden="true" />
+                  <span>WhatsApp / Support QR</span>
+                </span>
+                <span className="relative inline-flex shrink-0 items-center">
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    aria-label="Enable WhatsApp Support QR"
+                    checked={settings.qrEnabled}
+                    onChange={(event) =>
+                      onUpdateSetting('qrEnabled', event.target.checked)
+                    }
+                    className="peer sr-only"
+                  />
+                  <span className="h-5 w-9 rounded-full bg-slate-300 transition-colors peer-checked:bg-slate-900 peer-focus-visible:ring-2 peer-focus-visible:ring-slate-900/30" />
+                  <span className="pointer-events-none absolute left-0.5 h-4 w-4 rounded-full bg-white shadow-xs transition-transform peer-checked:translate-x-4" />
+                </span>
+              </label>
+
+              {settings.qrEnabled && (
+                <div className="space-y-2 pt-1">
+                  <input
+                    ref={qrInputRef}
+                    type="text"
+                    aria-label="WhatsApp Number or URL"
+                    value={settings.qrInput}
+                    onChange={(e) => onUpdateSetting('qrInput', e.target.value)}
+                    onBlur={onQrInputBlur}
+                    placeholder="10-digit WhatsApp or https://..."
+                    aria-invalid={Boolean(qrError)}
+                    className={[
+                      'w-full rounded-lg border px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2',
+                      qrError
+                        ? 'border-red-500 bg-red-50/40 focus:border-red-600 focus:ring-red-200'
+                        : 'border-slate-300 bg-white focus:border-slate-900 focus:ring-slate-900/10',
+                    ].join(' ')}
+                  />
+                  {qrError && (
+                    <p
+                      role="alert"
+                      className="flex items-start gap-1.5 rounded-lg border border-red-200 bg-red-50 px-2 py-1.5 text-[11px] font-medium text-red-700"
+                    >
+                      <AlertCircle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
+                      <span>{qrError}</span>
+                    </p>
+                  )}
+                  <input
+                    type="text"
+                    aria-label="QR Caption"
+                    value={settings.qrCaption}
+                    onChange={(e) => onUpdateSetting('qrCaption', e.target.value)}
+                    placeholder="Caption (e.g. WhatsApp Support)"
+                    maxLength={24}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none"
+                  />
+                </div>
+              )}
+            </div>
+
+            {/* Promo / Coupon Line */}
+            <div className="space-y-1.5">
+              <label
+                htmlFor="promo-text-input"
+                className="block text-xs font-semibold text-slate-800"
+              >
+                Promo / Coupon Line <span className="font-normal text-slate-400">(Optional)</span>
+              </label>
+              <input
+                id="promo-text-input"
+                type="text"
+                value={settings.promoText}
+                onChange={(e) => onUpdateSetting('promoText', e.target.value)}
+                placeholder="e.g. USE CODE SAVE10 FOR 10% OFF"
+                maxLength={60}
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+              />
+            </div>
+
             {/* Live Footer Style Preview */}
             <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-2.5">
               <div className="flex items-center justify-between gap-2">
@@ -521,20 +950,24 @@ export function SettingsPanel({
                   language={previewLanguage}
                   messageIndex={previewMessageIndex}
                   platform={previewPlatform}
+                  sticker={previewStickerOpts}
+                  qr={previewQrOpts}
+                  promoText={settings.promoText}
                   ariaLabel="Live footer style preview"
                   className="block w-full h-auto"
                 />
               </div>
               {!settings.shopName.trim() && (
                 <p className="text-[10px] text-slate-500">
-                  Your store name appears in the top divider line as soon as you enter it.
+                  Type your Shop Name above to preview your store header on the label.
                 </p>
               )}
             </div>
           </div>
         ) : (
-          <p className="rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-2.5 text-xs text-slate-600">
-            Footer disabled — labels will print with maximum space for barcodes and text.
+          <p className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-500">
+            Footer disabled — exported labels will contain only the cropped shipping label
+            {settings.skuStampEnabled ? ' and bottom-left SKU stamp' : ''}.
           </p>
         )}
       </div>

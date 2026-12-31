@@ -27,9 +27,9 @@ function makeLabel(overrides: Partial<ParsedLabelPage> = {}): ParsedLabelPage {
     state: overrides.state ?? 'West Bengal',
     language: overrides.language ?? 'bn',
     messageIndex: overrides.messageIndex ?? 0,
-    courier: 'courier' in overrides ? overrides.courier : 'Delhivery',
+    courier: overrides.courier !== undefined ? overrides.courier : 'Delhivery',
     paymentType: overrides.paymentType ?? 'cod',
-    orderId: 'orderId' in overrides ? overrides.orderId : 'ORD-1',
+    orderId: overrides.orderId !== undefined ? overrides.orderId : 'ORD-1',
   };
 }
 

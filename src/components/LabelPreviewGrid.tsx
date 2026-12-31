@@ -8,14 +8,19 @@ import {
   drawFooterOnCanvas,
   FOOTER_HEIGHT_PX,
   FOOTER_WIDTH_PX,
+  type FooterQrOptions,
+  type FooterStickerOptions,
 } from '@/lib/footerCanvas';
 import { formatBottomLeftSkuStamp } from '@/lib/labelSort';
 import {
   computeLabelPlacement,
   PAGE_HEIGHT_PT,
   PAGE_WIDTH_PT,
+  PAPER_DIMENSIONS,
+  type PlacementRect,
 } from '@/lib/pdfComposer';
 import { getAllLanguages, resolveLanguageForState } from '@/lib/stateLanguage';
+import { loadStickerImage } from '@/lib/stickerEngine';
 import type {
   CropBox,
   CropSettings,
@@ -35,13 +40,16 @@ export interface FooterCanvasPreviewProps {
   language: LanguageCode;
   messageIndex: number;
   platform: Platform;
+  sticker?: FooterStickerOptions;
+  qr?: FooterQrOptions;
+  promoText?: string;
   ariaLabel?: string;
   className?: string;
 }
 
 /**
  * Shared live Canvas footer preview reusing `drawFooterOnCanvas` directly
- * after ensuring the target Indic webfont is loaded.
+ * after ensuring the target Indic webfont and optional custom sticker image are loaded.
  */
 export function FooterCanvasPreview({
   shopName,
@@ -52,6 +60,9 @@ export function FooterCanvasPreview({
   language,
   messageIndex,
   platform,
+  sticker,
+  qr,
+  promoText,
   ariaLabel = 'Localized rating footer preview',
   className = 'block h-full w-full',
 }: FooterCanvasPreviewProps) {
@@ -61,8 +72,15 @@ export function FooterCanvasPreview({
     let cancelled = false;
 
     const renderFooter = async () => {
+      let loadedImage: HTMLImageElement | null = null;
       try {
-        await ensureLanguageFontsLoaded([language]);
+        const [, img] = await Promise.all([
+          ensureLanguageFontsLoaded([language]),
+          sticker?.enabled && sticker.mode === 'custom' && sticker.customDataUrl
+            ? loadStickerImage(sticker.customDataUrl)
+            : Promise.resolve(null),
+        ]);
+        loadedImage = img;
       } catch {
         // Proceed with system fallback fonts if webfont loading fails.
       }
@@ -81,6 +99,9 @@ export function FooterCanvasPreview({
           language,
           messageIndex,
           platform,
+          sticker: sticker ? { ...sticker, loadedImage } : undefined,
+          qr,
+          promoText,
         });
       } catch {
         // Ignore missing 2D canvas context in non-browser/jsdom environments.
@@ -92,7 +113,19 @@ export function FooterCanvasPreview({
     return () => {
       cancelled = true;
     };
-  }, [shopName, rating, showRating, style, fontSize, language, messageIndex, platform]);
+  }, [
+    shopName,
+    rating,
+    showRating,
+    style,
+    fontSize,
+    language,
+    messageIndex,
+    platform,
+    sticker,
+    qr,
+    promoText,
+  ]);
 
   return (
     <canvas
@@ -303,17 +336,16 @@ const PLATFORM_BADGE_STYLES: Record<Platform, { label: string; className: string
   },
 };
 
-function toRectPercentStyle(rect: {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}): React.CSSProperties {
+function toRectPercentStyle(
+  rect: PlacementRect,
+  cellWidth = PAGE_WIDTH_PT,
+  cellHeight = PAGE_HEIGHT_PT
+): React.CSSProperties {
   return {
-    left: `${(rect.x / PAGE_WIDTH_PT) * 100}%`,
-    bottom: `${(rect.y / PAGE_HEIGHT_PT) * 100}%`,
-    width: `${(rect.width / PAGE_WIDTH_PT) * 100}%`,
-    height: `${(rect.height / PAGE_HEIGHT_PT) * 100}%`,
+    left: `${(rect.x / cellWidth) * 100}%`,
+    bottom: `${(rect.y / cellHeight) * 100}%`,
+    width: `${(rect.width / cellWidth) * 100}%`,
+    height: `${(rect.height / cellHeight) * 100}%`,
   };
 }
 
@@ -376,14 +408,55 @@ export function LabelPreviewGrid({
     };
   }, [sourceFiles]);
 
+  const cellDims =
+    settings.paperSize === '4x4'
+      ? PAPER_DIMENSIONS['4x4']
+      : settings.paperSize === 'a4-4up'
+        ? { width: 285.5, height: 409 }
+        : PAPER_DIMENSIONS['4x6'];
+
+  const previewTitle =
+    settings.paperSize === '4x4'
+      ? '4×4" Thermal Label Previews'
+      : settings.paperSize === 'a4-4up'
+        ? 'A4 4-up Quadrant Previews'
+        : '4×6" Thermal Sheet Previews';
+
+  const aspectClass =
+    settings.paperSize === '4x4'
+      ? 'aspect-square'
+      : settings.paperSize === 'a4-4up'
+        ? 'aspect-[285.5/409]'
+        : 'aspect-[2/3]';
+
+  const stickerOpts: FooterStickerOptions | undefined = settings.stickerEnabled
+    ? {
+        enabled: true,
+        mode: settings.stickerMode,
+        presetId: settings.stickerPresetId,
+        customDataUrl: settings.stickerCustomDataUrl,
+        renderStyle: settings.stickerRenderStyle,
+        threshold: settings.stickerThreshold,
+        side: settings.stickerSide,
+      }
+    : undefined;
+
+  const qrOpts: FooterQrOptions | undefined = settings.qrEnabled
+    ? {
+        enabled: true,
+        input: settings.qrInput,
+        caption: settings.qrCaption,
+      }
+    : undefined;
+
   return (
     <section aria-label="Label Previews" className="space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-sm font-bold text-slate-900">
-          4×6&quot; Thermal Sheet Previews
-        </h2>
+        <h2 className="text-sm font-bold text-slate-900">{previewTitle}</h2>
         <span className="text-xs text-slate-500">
-          Exact output order shown below
+          {settings.paperSize === 'a4-4up'
+            ? '4 labels arranged per A4 sheet'
+            : 'Exact output order shown below'}
         </span>
       </div>
 
@@ -397,9 +470,13 @@ export function LabelPreviewGrid({
           const shortLangLabel = fullLangLabel.split(' (')[0] ?? fullLangLabel;
           const stateLabel = label.state ?? 'Unknown State';
           const platformMeta = PLATFORM_BADGE_STYLES[label.platform];
+          const showQtyBadge = settings.qtyBadgeEnabled && label.totalQty > 1;
           const placement = computeLabelPlacement(
             label.cropBox,
-            settings.footerEnabled
+            settings.footerEnabled,
+            undefined,
+            showQtyBadge,
+            settings.paperSize
           );
           const skuStamp = formatBottomLeftSkuStamp(label);
           const pdfPromise = pdfPromisesByFileId.get(label.fileId) ?? null;
@@ -420,6 +497,18 @@ export function LabelPreviewGrid({
                   >
                     {platformMeta.label}
                   </span>
+                  {label.paymentType !== 'unknown' && (
+                    <span
+                      className={[
+                        'rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase',
+                        label.paymentType === 'cod'
+                          ? 'border-orange-200 bg-orange-50 text-orange-800'
+                          : 'border-teal-200 bg-teal-50 text-teal-800',
+                      ].join(' ')}
+                    >
+                      {label.paymentType}
+                    </span>
+                  )}
                   {label.isMultiSku && (
                     <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-900">
                       <Layers className="h-2.5 w-2.5" aria-hidden="true" />
@@ -439,10 +528,16 @@ export function LabelPreviewGrid({
                 </span>
               </div>
 
-              {/* Exact 4x6 Thermal Page Canvas Proportion (288 x 432 pt => 2:3) */}
-              <div className="relative mx-auto w-full max-w-[300px] aspect-[2/3] overflow-hidden rounded-lg border border-slate-300 bg-white shadow-inner">
+              {/* Exact Paper Cell Proportion */}
+              <div
+                className={`relative mx-auto w-full max-w-[300px] ${aspectClass} overflow-hidden rounded-lg border border-slate-300 bg-white shadow-inner`}
+              >
                 <div
-                  style={toRectPercentStyle(placement.labelRect)}
+                  style={toRectPercentStyle(
+                    placement.labelRect,
+                    cellDims.width,
+                    cellDims.height
+                  )}
                   className="absolute overflow-hidden"
                 >
                   <CroppedPdfThumbnail
@@ -455,7 +550,11 @@ export function LabelPreviewGrid({
 
                 {settings.footerEnabled && placement.footerRect && (
                   <div
-                    style={toRectPercentStyle(placement.footerRect)}
+                    style={toRectPercentStyle(
+                      placement.footerRect,
+                      cellDims.width,
+                      cellDims.height
+                    )}
                     className="absolute overflow-hidden"
                   >
                     <FooterCanvasPreview
@@ -467,6 +566,9 @@ export function LabelPreviewGrid({
                       language={resolvedLang}
                       messageIndex={label.messageIndex}
                       platform={label.platform}
+                      sticker={stickerOpts}
+                      qr={qrOpts}
+                      promoText={settings.promoText}
                       ariaLabel={`Footer preview for label ${index + 1} (${shortLangLabel})`}
                       className="block h-full w-full"
                     />
@@ -476,14 +578,27 @@ export function LabelPreviewGrid({
                 {settings.skuStampEnabled && (
                   <div
                     style={{
-                      left: `${(placement.skuStampPos.x / PAGE_WIDTH_PT) * 100}%`,
-                      bottom: `${(placement.skuStampPos.y / PAGE_HEIGHT_PT) * 100}%`,
-                      right: `${(6 / PAGE_WIDTH_PT) * 100}%`,
+                      left: `${(placement.skuStampPos.x / cellDims.width) * 100}%`,
+                      bottom: `${(placement.skuStampPos.y / cellDims.height) * 100}%`,
+                      right: `${((showQtyBadge ? 64 : 6) / cellDims.width) * 100}%`,
                     }}
                     className="pointer-events-none absolute truncate font-bold leading-none text-black text-[8px] tracking-tight"
                     title={skuStamp}
                   >
                     {skuStamp}
+                  </div>
+                )}
+
+                {showQtyBadge && placement.qtyBadgeRect && (
+                  <div
+                    style={toRectPercentStyle(
+                      placement.qtyBadgeRect,
+                      cellDims.width,
+                      cellDims.height
+                    )}
+                    className="pointer-events-none absolute flex items-center justify-center rounded-xs bg-black px-1 text-[8px] font-extrabold leading-none text-white"
+                  >
+                    QTY: {label.totalQty}
                   </div>
                 )}
               </div>
