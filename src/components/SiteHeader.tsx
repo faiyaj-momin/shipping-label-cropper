@@ -27,14 +27,21 @@ export function SiteHeader() {
       <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
         <Link
           href="/"
-          className="inline-flex items-center transition-opacity hover:opacity-90"
+          className="inline-flex items-center gap-2.5 transition-opacity hover:opacity-90"
         >
+          <img
+            src="/brand/croplabel-icon.png"
+            alt=""
+            width={36}
+            height={36}
+            className="h-8 w-8 shrink-0 sm:h-9 sm:w-9"
+          />
           <img
             src="/brand/croplabel-logo-light.png"
             alt="CropLabel"
-            width={168}
-            height={42}
-            className="h-8 w-auto sm:h-9"
+            width={165}
+            height={36}
+            className="h-6 w-auto sm:h-7"
           />
           <span className="sr-only">CropLabel — Crop. Customise. Ship.</span>
         </Link>

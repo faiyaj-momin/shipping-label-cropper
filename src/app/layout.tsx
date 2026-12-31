@@ -50,14 +50,29 @@ export default function RootLayout({
         <footer className="mt-8 border-t border-[#16235E] bg-brand-navy text-white">
           <div className="mx-auto flex w-full max-w-7xl flex-col items-start justify-between gap-6 px-4 py-8 text-xs sm:flex-row sm:items-center sm:px-6 lg:px-8">
             <div className="flex flex-col items-start gap-2.5">
-              <Link href="/" className="inline-flex items-center transition-opacity hover:opacity-90">
+              <Link
+                href="/"
+                className="inline-flex items-center gap-3 transition-opacity hover:opacity-90"
+              >
                 <img
-                  src="/brand/croplabel-logo-tagline-dark.png"
-                  alt="CropLabel — Crop. Customise. Ship."
-                  width={216}
-                  height={56}
-                  className="h-11 w-auto"
+                  src="/brand/croplabel-icon.png"
+                  alt=""
+                  width={44}
+                  height={44}
+                  className="h-10 w-10 shrink-0 rounded-lg bg-white p-1 shadow-2xs sm:h-11 sm:w-11"
                 />
+                <span className="flex flex-col items-start">
+                  <img
+                    src="/brand/croplabel-logo-tagline-dark.png"
+                    alt="CropLabel"
+                    width={165}
+                    height={36}
+                    className="h-6 w-auto sm:h-7"
+                  />
+                  <span className="mt-1 text-[11px] font-medium tracking-[0.16em] text-slate-200">
+                    Crop. Customise. Ship.
+                  </span>
+                </span>
               </Link>
               <div className="flex flex-wrap items-center gap-2 text-slate-300">
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-brand-teal/40 bg-brand-teal/15 px-2.5 py-0.5 font-semibold text-[#7DF0F0]">
