@@ -90,6 +90,12 @@ export default function RootLayout({
               >
                 4×6 Guide
               </Link>
+              <Link
+                href="/about"
+                className="font-medium transition-colors hover:text-[#5CE8E8]"
+              >
+                About
+              </Link>
             </nav>
           </div>
         </footer>

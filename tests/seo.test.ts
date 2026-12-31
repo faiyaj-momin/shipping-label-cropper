@@ -158,7 +158,7 @@ describe('seo helpers', () => {
 });
 
 describe('sitemap and robots routes', () => {
-  it('lists all four static routes in sitemap.xml', () => {
+  it('lists all five static routes in sitemap.xml', () => {
     const entries = sitemap();
     const urls = entries.map((entry) => entry.url);
 
@@ -167,6 +167,7 @@ describe('sitemap and robots routes', () => {
       `${SITE_URL}/meesho-label-cropper/`,
       `${SITE_URL}/flipkart-label-cropper/`,
       `${SITE_URL}/thermal-4x6-guide/`,
+      `${SITE_URL}/about/`,
     ]);
     for (const entry of entries) {
       expect(entry.lastModified).toBeInstanceOf(Date);

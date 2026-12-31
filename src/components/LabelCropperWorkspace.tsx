@@ -10,6 +10,10 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { useCropperSettings } from '@/hooks/useCropperSettings';
+import {
+  buildLabelDownloadFileName,
+  buildPicklistDownloadFileName,
+} from '@/lib/downloadFilename';
 import { ensureLanguageFontsLoaded } from '@/lib/fontLoader';
 import { renderFooterCanvasPng } from '@/lib/footerCanvas';
 import {
@@ -555,12 +559,11 @@ export function LabelCropperWorkspace({
       const pdfBytes = await buildComposedPdf();
       if (!pdfBytes) return;
 
-      const fileName =
-        settings.paperSize === '4x4'
-          ? 'labels-4x4-sorted.pdf'
-          : settings.paperSize === 'a4-4up'
-            ? 'labels-a4-4up-sorted.pdf'
-            : 'labels-4x6-sorted.pdf';
+      const fileName = buildLabelDownloadFileName({
+        labels: orderedLabels,
+        paperSize: settings.paperSize,
+        fallbackHint: defaultPlatformHint,
+      });
       triggerBlobDownload(pdfBytes, fileName);
     } catch (error) {
       setExportError(
@@ -571,7 +574,7 @@ export function LabelCropperWorkspace({
     } finally {
       setIsExporting(false);
     }
-  }, [buildComposedPdf, settings.paperSize]);
+  }, [buildComposedPdf, orderedLabels, settings.paperSize, defaultPlatformHint]);
 
   const handleDownloadPicklist = useCallback(async () => {
     if (orderedLabels.length === 0) return;
@@ -579,7 +582,11 @@ export function LabelCropperWorkspace({
     setExportError(null);
     try {
       const bytes = await buildPicklistPdf(orderedLabels, settings.paperSize);
-      triggerBlobDownload(bytes, 'packing-picklist.pdf');
+      const picklistFileName = buildPicklistDownloadFileName({
+        labels: orderedLabels,
+        fallbackHint: defaultPlatformHint,
+      });
+      triggerBlobDownload(bytes, picklistFileName);
     } catch (error) {
       setExportError(
         error instanceof Error ? error.message : 'Failed to generate the picklist PDF.'
@@ -587,7 +594,7 @@ export function LabelCropperWorkspace({
     } finally {
       setIsExporting(false);
     }
-  }, [orderedLabels, settings.paperSize]);
+  }, [orderedLabels, settings.paperSize, defaultPlatformHint]);
 
   const handlePrint = useCallback(async () => {
     setIsExporting(true);

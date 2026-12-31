@@ -49,7 +49,7 @@ const HOME_STEPS = [
   {
     title: 'Download or Print 4×6 PDF',
     description:
-      'Export a single vector-sharp labels-4x6-sorted.pdf formatted for 4×6 inch (100×150 mm) thermal printers at 100% scale.',
+      'Export a single vector-sharp PDF (croplabel_<platform>_YYYY-MM-DD.pdf) formatted for 4×6 inch (100×150 mm) thermal printers at 100% scale.',
   },
 ];
 

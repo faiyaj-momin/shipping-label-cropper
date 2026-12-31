@@ -9,6 +9,7 @@ const NAV_ITEMS = [
   { href: '/meesho-label-cropper', label: 'Meesho Cropper' },
   { href: '/flipkart-label-cropper', label: 'Flipkart Cropper' },
   { href: '/thermal-4x6-guide', label: '4×6 Thermal Guide' },
+  { href: '/about', label: 'About' },
 ] as const;
 
 function normalizePathname(pathname: string | null): string {

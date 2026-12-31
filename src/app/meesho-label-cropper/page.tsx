@@ -47,7 +47,7 @@ const MEESHO_STEPS = [
   {
     title: 'Sort & Print 4×6 Labels',
     description:
-      'Keep Multi-SKU First enabled to pick multi-item parcels before singles, then download labels-4x6-sorted.pdf for thermal printing.',
+      'Keep Multi-SKU First enabled to pick multi-item parcels before singles, then download your dated croplabel_meesho PDF for thermal printing.',
   },
 ];
 
