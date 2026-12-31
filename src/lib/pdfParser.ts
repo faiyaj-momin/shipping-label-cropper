@@ -7,6 +7,7 @@ import type {
   CropBox,
   MeeshoCropMode,
   ParsedLabelPage,
+  PaymentType,
   Platform,
   SkuLineItem,
   TextItemBox,
@@ -144,6 +145,16 @@ function detectCourier(text: string): string | null {
   return null;
 }
 
+function detectPaymentType(text: string): PaymentType {
+  if (/\bprepaid\b|do\s+not\s+collect\s+cash/i.test(text)) {
+    return 'prepaid';
+  }
+  if (/\bcod\b|cash\s+on\s+delivery|check\s+the\s+payable\s+amount/i.test(text)) {
+    return 'cod';
+  }
+  return 'unknown';
+}
+
 function summarizeSkus(skus: SkuLineItem[]): { totalQty: number; isMultiSku: boolean } {
   const totalQty = skus.reduce((sum, item) => sum + item.qty, 0);
   const distinct = new Set(
@@ -167,6 +178,7 @@ function fullPageFallback(
     isMultiSku: false,
     state: null,
     courier: null,
+    paymentType: 'unknown',
     orderId: null,
   };
 }
@@ -484,6 +496,7 @@ function analyzeMeeshoPage(
     productDetailsY !== null ? items.filter((item) => item.y >= productDetailsY) : items
   );
   const courier = detectCourier(topHalfText) ?? detectCourier(joinNormalized(items));
+  const paymentType = detectPaymentType(topHalfText);
   const orderId = tableOrderId ?? extractMeeshoOrderIdFallback(items);
 
   return {
@@ -496,6 +509,7 @@ function analyzeMeeshoPage(
     isMultiSku,
     state,
     courier,
+    paymentType,
     orderId,
   };
 }
@@ -649,13 +663,14 @@ function analyzeFlipkartPage(
   pageWidth: number,
   pageHeight: number
 ): AnalyzedPageGeometry {
-  const taxCandidates = items.filter((item) => /\btax\s+invoice\b/i.test(item.str));
-  const lowerTaxCandidates = taxCandidates.filter((item) => item.y < pageHeight * 0.65);
+  const rows = groupItemsIntoRows(items, 4);
+  const taxCandidates = rows
+    .filter((row) => /\btax\s+invoice\b/i.test(joinNormalized(row.items)))
+    .map((row) => row.y);
+  const lowerTaxCandidates = taxCandidates.filter((y) => y < pageHeight * 0.65);
   const effectiveTax = lowerTaxCandidates.length > 0 ? lowerTaxCandidates : taxCandidates;
   const taxInvoiceY =
-    effectiveTax.length > 0
-      ? Math.max(...effectiveTax.map((item) => item.y))
-      : pageHeight * 0.44;
+    effectiveTax.length > 0 ? Math.max(...effectiveTax) : pageHeight * 0.44;
 
   const labelItems = items.filter((item) => item.y > taxInvoiceY + 2);
   if (labelItems.length === 0) {
@@ -684,6 +699,7 @@ function analyzeFlipkartPage(
   const courier =
     detectCourier(labelText) ??
     (/\bflipkart\b/i.test(labelText) ? 'Flipkart' : detectCourier(fullText));
+  const paymentType = detectPaymentType(labelText);
 
   const orderMatch = labelText.match(/\b(OD\d+)\b/) ?? fullText.match(/\b(OD\d+)\b/);
   const orderId = orderMatch ? orderMatch[1] : null;
@@ -698,6 +714,7 @@ function analyzeFlipkartPage(
     isMultiSku,
     state,
     courier,
+    paymentType,
     orderId,
   };
 }

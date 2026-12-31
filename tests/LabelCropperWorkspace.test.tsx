@@ -77,6 +77,7 @@ function makeMockLabels(fileId: string, fileName: string, cropHeight = 360): Par
       language: 'bn',
       messageIndex: 0,
       courier: 'Valmo',
+      paymentType: 'cod',
       orderId: 'ORD-MULTI-1',
     },
     {
@@ -95,6 +96,7 @@ function makeMockLabels(fileId: string, fileName: string, cropHeight = 360): Par
       language: 'mr',
       messageIndex: 1,
       courier: 'E-Kart Logistics',
+      paymentType: 'prepaid',
       orderId: 'OD123456',
     },
   ];

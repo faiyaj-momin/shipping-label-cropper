@@ -21,8 +21,11 @@ const ONE_BY_ONE_PNG_BYTES = Uint8Array.from(
 function makeSettings(overrides: Partial<CropSettings> = {}): CropSettings {
   return {
     meeshoMode: 'label-invoice',
+    paperSize: '4x6',
     sortMode: 'sku-asc',
     skuStampEnabled: true,
+    qtyBadgeEnabled: true,
+    includePicklistPage: false,
     footerEnabled: true,
     shopName: 'Ananya Crafts',
     rating: 4.8,
@@ -30,6 +33,17 @@ function makeSettings(overrides: Partial<CropSettings> = {}): CropSettings {
     footerStyle: 'thermal-bw',
     footerFontSize: 'md',
     languageMode: 'auto',
+    stickerEnabled: false,
+    stickerMode: 'preset',
+    stickerPresetId: 'happy-box',
+    stickerCustomDataUrl: null,
+    stickerRenderStyle: 'dither',
+    stickerThreshold: 128,
+    stickerSide: 'left',
+    qrEnabled: false,
+    qrInput: '',
+    qrCaption: 'WhatsApp Support',
+    promoText: '',
     ...overrides,
   };
 }
@@ -51,6 +65,7 @@ function makeLabel(overrides: Partial<ParsedLabelPage> = {}): ParsedLabelPage {
     language: overrides.language ?? 'bn',
     messageIndex: overrides.messageIndex ?? 0,
     courier: overrides.courier ?? 'Delhivery',
+    paymentType: overrides.paymentType ?? 'cod',
     orderId: overrides.orderId ?? 'ORD-1001',
   };
 }

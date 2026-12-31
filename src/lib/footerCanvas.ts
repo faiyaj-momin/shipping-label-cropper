@@ -1,13 +1,36 @@
+import { drawQrCodeOnCanvas, normalizeQrTarget } from '@/lib/qrGenerator';
 import { formatRatingMessage } from '@/lib/stateLanguage';
+import { drawStickerOnCanvas, loadStickerImage } from '@/lib/stickerEngine';
 import type {
   FooterFontSize,
   FooterStyle,
   LanguageCode,
   Platform,
+  StickerMode,
+  StickerPresetId,
+  StickerRenderStyle,
+  StickerSide,
 } from '@/types/label';
 
 export const FOOTER_WIDTH_PX = 1150;
 export const FOOTER_HEIGHT_PX = 336;
+
+export interface FooterStickerOptions {
+  enabled: boolean;
+  mode: StickerMode;
+  presetId: StickerPresetId;
+  customDataUrl: string | null;
+  renderStyle: StickerRenderStyle;
+  threshold: number;
+  side: StickerSide;
+  loadedImage?: HTMLImageElement | null;
+}
+
+export interface FooterQrOptions {
+  enabled: boolean;
+  input: string;
+  caption?: string;
+}
 
 export interface FooterRenderOptions {
   shopName: string;
@@ -18,6 +41,9 @@ export interface FooterRenderOptions {
   language: LanguageCode;
   messageIndex: number;
   platform: Platform;
+  sticker?: FooterStickerOptions;
+  qr?: FooterQrOptions;
+  promoText?: string;
 }
 
 interface FooterTypographyPreset {
@@ -276,13 +302,14 @@ function fitCtaLines(
   ctx: CanvasRenderingContext2D,
   text: string,
   fontStack: string,
-  candidates: Array<{ fontSize: number; lineHeight: number }>
+  candidates: Array<{ fontSize: number; lineHeight: number }>,
+  maxWidth = CTA_MAX_WIDTH
 ): { font: string; lines: string[]; lineHeight: number } {
   for (let i = 0; i < candidates.length; i += 1) {
     const { fontSize, lineHeight } = candidates[i];
     const font = `600 ${fontSize}px ${fontStack}`;
     ctx.font = font;
-    const lines = wrapCanvasText(ctx, text, CTA_MAX_WIDTH);
+    const lines = wrapCanvasText(ctx, text, maxWidth);
     const maxAllowedForStep = i === 0 ? 2 : MAX_CTA_LINES;
     if (lines.length <= maxAllowedForStep) {
       return { font, lines, lineHeight };
@@ -292,14 +319,14 @@ function fitCtaLines(
   const fallback = candidates[candidates.length - 1];
   const font = `600 ${fallback.fontSize}px ${fontStack}`;
   ctx.font = font;
-  const rawLines = wrapCanvasText(ctx, text, CTA_MAX_WIDTH);
+  const rawLines = wrapCanvasText(ctx, text, maxWidth);
   if (rawLines.length <= MAX_CTA_LINES) {
     return { font, lines: rawLines, lineHeight: fallback.lineHeight };
   }
 
   const truncated = rawLines.slice(0, MAX_CTA_LINES);
   let lastLine = truncated[MAX_CTA_LINES - 1];
-  while (lastLine.length > 0 && ctx.measureText(`${lastLine}…`).width > CTA_MAX_WIDTH) {
+  while (lastLine.length > 0 && ctx.measureText(`${lastLine}…`).width > maxWidth) {
     const graphemes = splitGraphemes(lastLine);
     graphemes.pop();
     lastLine = graphemes.join('').trimEnd();
@@ -494,6 +521,7 @@ function traceStarPath(
 
 function drawRatingRow(
   ctx: CanvasRenderingContext2D,
+  centerX: number,
   centerY: number,
   rating: number,
   fontStack: string,
@@ -513,7 +541,7 @@ function drawRatingRow(
   const starsWidth = (starCount - 1) * starSpacing + outerR * 2;
   const clusterGap = 16;
   const totalWidth = starsWidth + clusterGap + scoreWidth;
-  const startX = CENTER_X - totalWidth / 2;
+  const startX = centerX - totalWidth / 2;
 
   for (let i = 0; i < starCount; i += 1) {
     const starCx = startX + outerR + i * starSpacing;
@@ -617,6 +645,81 @@ export function drawFooterOnCanvas(
     2
   );
 
+  // Compute optional side slots for Sticker & QR Code in middle band (y = 76..266)
+  const hasSticker = Boolean(options.sticker?.enabled);
+  const qrUrl = options.qr?.enabled ? normalizeQrTarget(options.qr.input) : null;
+  const hasQr = qrUrl !== null;
+
+  const stickerSide: StickerSide | null = hasSticker
+    ? options.sticker?.side ?? 'left'
+    : null;
+  const qrSide: StickerSide | null = hasQr
+    ? hasSticker
+      ? stickerSide === 'left'
+        ? 'right'
+        : 'left'
+      : 'right'
+    : null;
+
+  const hasLeftSlot = stickerSide === 'left' || qrSide === 'left';
+  const hasRightSlot = stickerSide === 'right' || qrSide === 'right';
+  const SLOT_SIZE = 186;
+  const SLOT_Y = 76;
+  const LEFT_SLOT_X = 28;
+  const RIGHT_SLOT_X = FOOTER_WIDTH_PX - 28 - SLOT_SIZE;
+
+  const midCenterX =
+    hasLeftSlot && !hasRightSlot
+      ? 676
+      : !hasLeftSlot && hasRightSlot
+        ? 474
+        : CENTER_X;
+  const bannerMaxWidth =
+    hasLeftSlot && hasRightSlot
+      ? 630
+      : hasLeftSlot || hasRightSlot
+        ? 770
+        : 960;
+  const bannerTextMaxWidth = bannerMaxWidth - 110;
+  const ctaMaxWidth =
+    hasLeftSlot && hasRightSlot
+      ? 630
+      : hasLeftSlot || hasRightSlot
+        ? 780
+        : CTA_MAX_WIDTH;
+
+  if (stickerSide && options.sticker) {
+    drawStickerOnCanvas(ctx, {
+      mode: options.sticker.mode,
+      presetId: options.sticker.presetId,
+      customDataUrl: options.sticker.customDataUrl,
+      renderStyle: options.sticker.renderStyle,
+      threshold: options.sticker.threshold,
+      x: stickerSide === 'left' ? LEFT_SLOT_X : RIGHT_SLOT_X,
+      y: SLOT_Y,
+      boxSizePx: SLOT_SIZE,
+      darkColor: palette.shopName,
+      lightColor: palette.background,
+      accentColor: options.style === 'color' ? '#F3E5CE' : '#FFFFFF',
+      fontStack,
+      loadedImage: options.sticker.loadedImage,
+    });
+  }
+
+  if (qrSide && qrUrl) {
+    drawQrCodeOnCanvas(ctx, {
+      targetUrl: qrUrl,
+      caption: options.qr?.caption,
+      x: qrSide === 'left' ? LEFT_SLOT_X : RIGHT_SLOT_X,
+      y: SLOT_Y + 4,
+      boxSizePx: SLOT_SIZE - 8,
+      fontStack,
+      darkColor: palette.shopName,
+      lightColor: palette.background,
+      borderColor: palette.rule,
+    });
+  }
+
   // 3. Thank-you banner ribbon ('thermal-bw') or rounded warm pill ('color') with accent rays
   const bannerHeight = 48;
   const bannerY = 80;
@@ -628,12 +731,12 @@ export function drawFooterOnCanvas(
     fontStack,
     preset.bannerPreferredPx,
     preset.bannerMinPx,
-    820
+    bannerTextMaxWidth
   );
   const notchDepth = options.style === 'thermal-bw' ? 14 : 0;
-  const bannerPadX = 36 + notchDepth;
-  const bannerWidth = Math.min(960, bannerFitted.width + bannerPadX * 2);
-  const bannerX = CENTER_X - bannerWidth / 2;
+  const bannerPadX = (hasLeftSlot || hasRightSlot ? 26 : 36) + notchDepth;
+  const bannerWidth = Math.min(bannerMaxWidth, bannerFitted.width + bannerPadX * 2);
+  const bannerX = midCenterX - bannerWidth / 2;
 
   if (options.style === 'thermal-bw') {
     traceNotchedRibbonPath(ctx, bannerX, bannerY, bannerWidth, bannerHeight, notchDepth);
@@ -643,20 +746,22 @@ export function drawFooterOnCanvas(
   ctx.fillStyle = palette.bannerFill;
   ctx.fill();
 
-  drawAccentRays(ctx, bannerX, bannerX + bannerWidth, bannerCenterY, palette.accentRay);
+  if (!hasLeftSlot && !hasRightSlot) {
+    drawAccentRays(ctx, bannerX, bannerX + bannerWidth, bannerCenterY, palette.accentRay);
+  }
 
   ctx.font = bannerFitted.font;
   ctx.fillStyle = palette.bannerText;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(message.thankYouTitle, CENTER_X, bannerCenterY + 1);
+  ctx.fillText(message.thankYouTitle, midCenterX, bannerCenterY + 1);
 
   // 4. Wrapped localized rating CTA (auto-shrinking when >2 lines so nothing clips)
   const ctaAreaCenterY = options.showRating ? 181 : 211;
   const ctaCandidates = options.showRating
     ? preset.ctaWithRating
     : preset.ctaWithoutRating;
-  const ctaFitted = fitCtaLines(ctx, message.cta, fontStack, ctaCandidates);
+  const ctaFitted = fitCtaLines(ctx, message.cta, fontStack, ctaCandidates, ctaMaxWidth);
   ctx.font = ctaFitted.font;
   ctx.fillStyle = palette.ctaText;
   ctx.textAlign = 'center';
@@ -665,19 +770,22 @@ export function drawFooterOnCanvas(
   const blockHeight = (ctaFitted.lines.length - 1) * ctaFitted.lineHeight;
   const firstLineY = ctaAreaCenterY - blockHeight / 2;
   for (let i = 0; i < ctaFitted.lines.length; i += 1) {
-    ctx.fillText(ctaFitted.lines[i], CENTER_X, firstLineY + i * ctaFitted.lineHeight);
+    ctx.fillText(ctaFitted.lines[i], midCenterX, firstLineY + i * ctaFitted.lineHeight);
   }
 
   // 5. Optional 5-star rating vector paths + numeric score
   if (options.showRating) {
-    drawRatingRow(ctx, 254, options.rating, fontStack, palette, preset);
+    drawRatingRow(ctx, midCenterX, 254, options.rating, fontStack, palette, preset);
   }
 
-  // 6. Closing line flanked by horizontal divider rules
+  // 6. Promo coupon line (if provided) or closing line flanked by horizontal divider rules
+  const trimmedPromo = options.promoText?.trim() ?? '';
+  const bottomLineText = trimmedPromo ? `★ ${trimmedPromo} ★` : message.closingLine;
+  const bottomLineWeight = trimmedPromo ? 700 : 600;
   const closingFitted = fitFontSize(
     ctx,
-    message.closingLine,
-    600,
+    bottomLineText,
+    bottomLineWeight,
     fontStack,
     preset.closingPreferredPx,
     preset.closingMinPx,
@@ -686,11 +794,11 @@ export function drawFooterOnCanvas(
   drawHorizontalDividerRow(
     ctx,
     306,
-    message.closingLine,
+    bottomLineText,
     closingFitted.font,
     closingFitted.width,
     18,
-    palette.closingText,
+    trimmedPromo ? palette.shopName : palette.closingText,
     palette.rule,
     1.8
   );
@@ -737,8 +845,25 @@ async function blobToUint8Array(blob: Blob): Promise<Uint8Array> {
 export async function renderFooterCanvasPng(
   options: FooterRenderOptions
 ): Promise<{ pngBytes: Uint8Array; widthPx: number; heightPx: number }> {
+  let effectiveOptions = options;
+  if (
+    options.sticker?.enabled &&
+    options.sticker.mode === 'custom' &&
+    options.sticker.customDataUrl &&
+    !options.sticker.loadedImage
+  ) {
+    const loadedImage = await loadStickerImage(options.sticker.customDataUrl);
+    effectiveOptions = {
+      ...options,
+      sticker: {
+        ...options.sticker,
+        loadedImage,
+      },
+    };
+  }
+
   const canvas = document.createElement('canvas');
-  drawFooterOnCanvas(canvas, options);
+  drawFooterOnCanvas(canvas, effectiveOptions);
 
   if (typeof canvas.toBlob === 'function') {
     const blob = await new Promise<Blob | null>((resolve) => {

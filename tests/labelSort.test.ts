@@ -4,6 +4,10 @@ import {
   summarizeSkus,
   formatBottomLeftSkuStamp,
   validateCropSettings,
+  filterParsedLabels,
+  findDuplicateOrderIds,
+  deduplicateByOrderId,
+  buildPicklistSummary,
 } from '@/lib/labelSort';
 import type { CropSettings, ParsedLabelPage } from '@/types/label';
 
@@ -23,16 +27,20 @@ function makeLabel(overrides: Partial<ParsedLabelPage> = {}): ParsedLabelPage {
     state: overrides.state ?? 'West Bengal',
     language: overrides.language ?? 'bn',
     messageIndex: overrides.messageIndex ?? 0,
-    courier: overrides.courier ?? 'Delhivery',
-    orderId: overrides.orderId ?? 'ORD-1',
+    courier: 'courier' in overrides ? overrides.courier : 'Delhivery',
+    paymentType: overrides.paymentType ?? 'cod',
+    orderId: 'orderId' in overrides ? overrides.orderId : 'ORD-1',
   };
 }
 
 function makeSettings(overrides: Partial<CropSettings> = {}): CropSettings {
   return {
     meeshoMode: 'label-invoice',
+    paperSize: '4x6',
     sortMode: 'sku-asc',
     skuStampEnabled: true,
+    qtyBadgeEnabled: true,
+    includePicklistPage: false,
     footerEnabled: true,
     shopName: 'My Awesome Shop',
     rating: 5,
@@ -40,6 +48,17 @@ function makeSettings(overrides: Partial<CropSettings> = {}): CropSettings {
     footerStyle: 'thermal-bw',
     footerFontSize: 'md',
     languageMode: 'auto',
+    stickerEnabled: false,
+    stickerMode: 'preset',
+    stickerPresetId: 'happy-box',
+    stickerCustomDataUrl: null,
+    stickerRenderStyle: 'dither',
+    stickerThreshold: 128,
+    stickerSide: 'left',
+    qrEnabled: false,
+    qrInput: '',
+    qrCaption: 'WhatsApp Support',
+    promoText: '',
     ...overrides,
   };
 }
@@ -304,5 +323,104 @@ describe('validateCropSettings', () => {
     expect(validateCropSettings(makeSettings({ footerEnabled: true, shopName: '  Ananya Crafts  ' }))).toEqual({
       valid: true,
     });
+  });
+
+  it('validates QR target when footerEnabled and qrEnabled are true', () => {
+    const invalid = validateCropSettings(
+      makeSettings({ footerEnabled: true, shopName: 'Shop', qrEnabled: true, qrInput: 'bad' })
+    );
+    expect(invalid.valid).toBe(false);
+    expect(invalid.qrError).toMatch(/whatsapp|url/i);
+
+    const validPhone = validateCropSettings(
+      makeSettings({ footerEnabled: true, shopName: 'Shop', qrEnabled: true, qrInput: '9876543210' })
+    );
+    expect(validPhone.valid).toBe(true);
+    expect(validPhone.qrError).toBeUndefined();
+  });
+});
+
+describe('v2 filtering, courier grouping, duplicates, and picklist summary', () => {
+  it('groups by courier first in courier-sku-asc mode while keeping Multi-SKU first inside each courier', () => {
+    const labels = [
+      makeLabel({ id: 'v1', courier: 'Valmo', isMultiSku: false, skus: [{ sku: 'SKU_A', qty: 1 }], totalQty: 1 }),
+      makeLabel({ id: 'd1', courier: 'Delhivery', isMultiSku: false, skus: [{ sku: 'SKU_Z', qty: 1 }], totalQty: 1 }),
+      makeLabel({ id: 'd2', courier: 'Delhivery', isMultiSku: true, skus: [{ sku: 'SKU_B', qty: 2 }, { sku: 'SKU_C', qty: 1 }], totalQty: 3 }),
+      makeLabel({ id: 'u1', platform: 'unknown', courier: null, isMultiSku: true, skus: [], totalQty: 0 }),
+    ];
+
+    const sorted = sortParsedLabels(labels, 'courier-sku-asc');
+    expect(sorted.map((l) => l.id)).toEqual(['d2', 'd1', 'v1', 'u1']);
+  });
+
+  it('filters by courier and paymentType', () => {
+    const labels = [
+      makeLabel({ id: '1', courier: 'Valmo', paymentType: 'cod' }),
+      makeLabel({ id: '2', courier: 'Valmo', paymentType: 'prepaid' }),
+      makeLabel({ id: '3', courier: 'Delhivery', paymentType: 'cod' }),
+    ];
+
+    expect(filterParsedLabels(labels, { courier: 'Valmo', payment: 'all' }).map((l) => l.id)).toEqual(['1', '2']);
+    expect(filterParsedLabels(labels, { courier: 'all', payment: 'prepaid' }).map((l) => l.id)).toEqual(['2']);
+    expect(filterParsedLabels(labels, { courier: 'Delhivery', payment: 'cod' }).map((l) => l.id)).toEqual(['3']);
+  });
+
+  it('detects and removes duplicate Order IDs while keeping null orderIds intact', () => {
+    const labels = [
+      makeLabel({ id: 'a', orderId: 'ORD-100' }),
+      makeLabel({ id: 'b', orderId: 'ord-100' }),
+      makeLabel({ id: 'c', orderId: 'ORD-200' }),
+      makeLabel({ id: 'd', orderId: null }),
+      makeLabel({ id: 'e', orderId: null }),
+    ];
+
+    const dupes = findDuplicateOrderIds(labels);
+    expect(Array.from(dupes.keys())).toEqual(['ORD-100']);
+    expect(dupes.get('ORD-100')?.map((l) => l.id)).toEqual(['a', 'b']);
+
+    const { uniqueLabels, removedCount } = deduplicateByOrderId(labels);
+    expect(removedCount).toBe(1);
+    expect(uniqueLabels.map((l) => l.id)).toEqual(['a', 'c', 'd', 'e']);
+  });
+
+  it('builds picklist summary aggregating multi-SKU individual line items, couriers, and payment counts', () => {
+    const labels = [
+      makeLabel({
+        id: 'm1',
+        courier: 'Valmo',
+        paymentType: 'cod',
+        isMultiSku: true,
+        skus: [
+          { sku: 'BS_RED', qty: 2 },
+          { sku: 'BS_BLUE', qty: 1 },
+        ],
+        totalQty: 3,
+      }),
+      makeLabel({
+        id: 's1',
+        courier: 'Delhivery',
+        paymentType: 'prepaid',
+        isMultiSku: false,
+        skus: [{ sku: 'BS_RED', qty: 1 }],
+        totalQty: 1,
+      }),
+    ];
+
+    const summary = buildPicklistSummary(labels);
+    expect(summary.totalOrders).toBe(2);
+    expect(summary.totalPieces).toBe(4);
+    expect(summary.multiSkuCount).toBe(1);
+    expect(summary.codCount).toBe(1);
+    expect(summary.prepaidCount).toBe(1);
+    expect(summary.skuRows[0]).toEqual({
+      sku: 'BS_RED',
+      orders: 2,
+      totalQty: 3,
+      hasMultiSku: true,
+    });
+    expect(summary.courierBreakdown).toEqual([
+      { courier: 'Delhivery', orders: 1, pieces: 1 },
+      { courier: 'Valmo', orders: 1, pieces: 3 },
+    ]);
   });
 });

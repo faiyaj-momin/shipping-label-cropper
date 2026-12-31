@@ -9,15 +9,23 @@ import type {
   FooterStyle,
   LanguageCode,
   MeeshoCropMode,
+  PaperSize,
   SortMode,
+  StickerMode,
+  StickerPresetId,
+  StickerRenderStyle,
+  StickerSide,
 } from '@/types/label';
 
 export const CROPPER_SETTINGS_STORAGE_KEY = 'label-cropper:settings:v1';
 
 export const DEFAULT_CROP_SETTINGS: CropSettings = {
   meeshoMode: 'label-invoice',
+  paperSize: '4x6',
   sortMode: 'sku-asc',
   skuStampEnabled: true,
+  qtyBadgeEnabled: true,
+  includePicklistPage: false,
   footerEnabled: true,
   shopName: '',
   rating: 4.3,
@@ -25,12 +33,40 @@ export const DEFAULT_CROP_SETTINGS: CropSettings = {
   footerStyle: 'thermal-bw',
   footerFontSize: 'md',
   languageMode: 'auto',
+  stickerEnabled: false,
+  stickerMode: 'preset',
+  stickerPresetId: 'happy-box',
+  stickerCustomDataUrl: null,
+  stickerRenderStyle: 'dither',
+  stickerThreshold: 128,
+  stickerSide: 'left',
+  qrEnabled: false,
+  qrInput: '',
+  qrCaption: 'WhatsApp Support',
+  promoText: '',
 };
 
 const VALID_MEESHO_MODES = new Set<MeeshoCropMode>(['label-invoice', 'label-only']);
-const VALID_SORT_MODES = new Set<SortMode>(['sku-asc', 'sku-desc', 'original']);
+const VALID_PAPER_SIZES = new Set<PaperSize>(['4x6', '4x4', 'a4-4up']);
+const VALID_SORT_MODES = new Set<SortMode>([
+  'sku-asc',
+  'sku-desc',
+  'courier-sku-asc',
+  'original',
+]);
 const VALID_FOOTER_STYLES = new Set<FooterStyle>(['thermal-bw', 'color']);
 const VALID_FOOTER_FONT_SIZES = new Set<FooterFontSize>(['sm', 'md', 'lg']);
+const VALID_STICKER_MODES = new Set<StickerMode>(['preset', 'custom']);
+const VALID_STICKER_STYLES = new Set<StickerRenderStyle>(['dither', 'ascii']);
+const VALID_STICKER_SIDES = new Set<StickerSide>(['left', 'right']);
+const VALID_STICKER_PRESETS = new Set<StickerPresetId>([
+  'happy-box',
+  'namaste',
+  'five-star',
+  'thumbs-up',
+  'thank-you-heart',
+  'kaomoji-sparkle',
+]);
 const VALID_LANGUAGE_CODES = new Set<LanguageCode>(
   getAllLanguages().map((lang) => lang.code)
 );
@@ -47,6 +83,12 @@ function sanitizeSettings(raw: unknown): CropSettings {
     VALID_MEESHO_MODES.has(candidate.meeshoMode as MeeshoCropMode)
       ? (candidate.meeshoMode as MeeshoCropMode)
       : DEFAULT_CROP_SETTINGS.meeshoMode;
+
+  const paperSize: PaperSize =
+    typeof candidate.paperSize === 'string' &&
+    VALID_PAPER_SIZES.has(candidate.paperSize as PaperSize)
+      ? (candidate.paperSize as PaperSize)
+      : DEFAULT_CROP_SETTINGS.paperSize;
 
   const sortMode: SortMode =
     typeof candidate.sortMode === 'string' &&
@@ -78,13 +120,59 @@ function sanitizeSettings(raw: unknown): CropSettings {
       ? Math.min(5, Math.max(0, Math.round(candidate.rating * 10) / 10))
       : DEFAULT_CROP_SETTINGS.rating;
 
+  const parsedThreshold =
+    typeof candidate.stickerThreshold === 'number' &&
+    Number.isFinite(candidate.stickerThreshold)
+      ? Math.min(220, Math.max(40, Math.round(candidate.stickerThreshold)))
+      : DEFAULT_CROP_SETTINGS.stickerThreshold;
+
+  const stickerMode: StickerMode =
+    typeof candidate.stickerMode === 'string' &&
+    VALID_STICKER_MODES.has(candidate.stickerMode as StickerMode)
+      ? (candidate.stickerMode as StickerMode)
+      : DEFAULT_CROP_SETTINGS.stickerMode;
+
+  const stickerPresetId: StickerPresetId =
+    typeof candidate.stickerPresetId === 'string' &&
+    VALID_STICKER_PRESETS.has(candidate.stickerPresetId as StickerPresetId)
+      ? (candidate.stickerPresetId as StickerPresetId)
+      : DEFAULT_CROP_SETTINGS.stickerPresetId;
+
+  const stickerRenderStyle: StickerRenderStyle =
+    typeof candidate.stickerRenderStyle === 'string' &&
+    VALID_STICKER_STYLES.has(candidate.stickerRenderStyle as StickerRenderStyle)
+      ? (candidate.stickerRenderStyle as StickerRenderStyle)
+      : DEFAULT_CROP_SETTINGS.stickerRenderStyle;
+
+  const stickerSide: StickerSide =
+    typeof candidate.stickerSide === 'string' &&
+    VALID_STICKER_SIDES.has(candidate.stickerSide as StickerSide)
+      ? (candidate.stickerSide as StickerSide)
+      : DEFAULT_CROP_SETTINGS.stickerSide;
+
+  const stickerCustomDataUrl =
+    typeof candidate.stickerCustomDataUrl === 'string' &&
+    candidate.stickerCustomDataUrl.startsWith('data:image/') &&
+    candidate.stickerCustomDataUrl.length <= 250_000
+      ? candidate.stickerCustomDataUrl
+      : null;
+
   return {
     meeshoMode,
+    paperSize,
     sortMode,
     skuStampEnabled:
       typeof candidate.skuStampEnabled === 'boolean'
         ? candidate.skuStampEnabled
         : DEFAULT_CROP_SETTINGS.skuStampEnabled,
+    qtyBadgeEnabled:
+      typeof candidate.qtyBadgeEnabled === 'boolean'
+        ? candidate.qtyBadgeEnabled
+        : DEFAULT_CROP_SETTINGS.qtyBadgeEnabled,
+    includePicklistPage:
+      typeof candidate.includePicklistPage === 'boolean'
+        ? candidate.includePicklistPage
+        : DEFAULT_CROP_SETTINGS.includePicklistPage,
     footerEnabled:
       typeof candidate.footerEnabled === 'boolean'
         ? candidate.footerEnabled
@@ -101,6 +189,32 @@ function sanitizeSettings(raw: unknown): CropSettings {
     footerStyle,
     footerFontSize,
     languageMode,
+    stickerEnabled:
+      typeof candidate.stickerEnabled === 'boolean'
+        ? candidate.stickerEnabled
+        : DEFAULT_CROP_SETTINGS.stickerEnabled,
+    stickerMode,
+    stickerPresetId,
+    stickerCustomDataUrl,
+    stickerRenderStyle,
+    stickerThreshold: parsedThreshold,
+    stickerSide,
+    qrEnabled:
+      typeof candidate.qrEnabled === 'boolean'
+        ? candidate.qrEnabled
+        : DEFAULT_CROP_SETTINGS.qrEnabled,
+    qrInput:
+      typeof candidate.qrInput === 'string'
+        ? candidate.qrInput
+        : DEFAULT_CROP_SETTINGS.qrInput,
+    qrCaption:
+      typeof candidate.qrCaption === 'string'
+        ? candidate.qrCaption
+        : DEFAULT_CROP_SETTINGS.qrCaption,
+    promoText:
+      typeof candidate.promoText === 'string'
+        ? candidate.promoText
+        : DEFAULT_CROP_SETTINGS.promoText,
   };
 }
 

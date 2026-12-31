@@ -105,6 +105,7 @@ function createMockContext(charWidth = 10): {
     fillRect: vi.fn((x: number, y: number, w: number, h: number) => {
       ops.fillRects.push({ x, y, w, h, fillStyle: currentFillStyle.toLowerCase() });
     }),
+    strokeRect: vi.fn(),
     fillText: vi.fn((text: string, x: number, y: number) => {
       ops.texts.push({
         text,
@@ -601,5 +602,44 @@ describe('footerCanvas', () => {
     expect(lgPx).toBe(25);
     expect(smPx).toBeLessThan(mdPx);
     expect(mdPx).toBeLessThan(lgPx);
+  });
+
+  it('draws side-by-side Sticker + opposite QR Code + promo text without losing Shop Name or stars', () => {
+    const canvas = document.createElement('canvas');
+    const { ctx, ops } = createMockContext(10);
+    vi.spyOn(canvas, 'getContext').mockReturnValue(ctx);
+
+    drawFooterOnCanvas(canvas, {
+      shopName: 'Vistara Textile',
+      rating: 4.3,
+      showRating: true,
+      style: 'thermal-bw',
+      fontSize: 'md',
+      language: 'en',
+      messageIndex: 0,
+      platform: 'meesho',
+      sticker: {
+        enabled: true,
+        mode: 'preset',
+        presetId: 'happy-box',
+        customDataUrl: null,
+        renderStyle: 'dither',
+        threshold: 128,
+        side: 'left',
+      },
+      qr: {
+        enabled: true,
+        input: '9876543210',
+        caption: 'WhatsApp Support',
+      },
+      promoText: 'USE CODE VISTARA10 FOR 10% OFF',
+    });
+
+    const renderedTexts = ops.texts.map((t) => t.text);
+    expect(renderedTexts).toContain('VISTARA TEXTILE');
+    expect(renderedTexts).toContain('HAPPY ORDER!');
+    expect(renderedTexts).toContain('WhatsApp Support');
+    expect(renderedTexts).toContain('★ USE CODE VISTARA10 FOR 10% OFF ★');
+    expect(renderedTexts).toContain('| 4.3 / 5');
   });
 });

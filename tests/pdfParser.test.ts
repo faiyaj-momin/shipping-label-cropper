@@ -379,7 +379,28 @@ describe('pdfParser geometry and extraction', () => {
     expect(unknown.isMultiSku).toBe(false);
     expect(unknown.state).toBeNull();
     expect(unknown.courier).toBeNull();
+    expect(unknown.paymentType).toBe('unknown');
     expect(unknown.orderId).toBeNull();
+  });
+
+  it('extracts COD and Prepaid payment types and handles split Tax Invoice on Flipkart', () => {
+    const meeshoCod = analyzePageGeometry(buildMeeshoIgstFixture(), A4_W, A4_H, 'label-invoice');
+    expect(meeshoCod.paymentType).toBe('cod');
+
+    const meeshoPrepaidItems = buildMeeshoIgstFixture().map((item) =>
+      item.str.startsWith('COD:')
+        ? { ...item, str: 'Prepaid: Do not collect cash' }
+        : item
+    );
+    const meeshoPrepaid = analyzePageGeometry(meeshoPrepaidItems, A4_W, A4_H, 'label-invoice');
+    expect(meeshoPrepaid.paymentType).toBe('prepaid');
+
+    const flipkartSplitTax = buildFlipkartFixture().filter((item) => item.str !== 'Tax Invoice');
+    flipkartSplitTax.push(t('COD', 340, 760, 26, 9), t('Tax', 40, 380, 22, 12), t('Invoice', 65, 380, 42, 12));
+    const parsedFlipkart = analyzePageGeometry(flipkartSplitTax, A4_W, A4_H, 'label-invoice');
+    expect(parsedFlipkart.platform).toBe('flipkart');
+    expect(parsedFlipkart.paymentType).toBe('cod');
+    expect(parsedFlipkart.cropBox.y).toBeGreaterThan(380);
   });
 
   it('parsePdfFile configures workerSrc, transforms items, assigns language & preserves buffer', async () => {
