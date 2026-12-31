@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { validateCropSettings, type CropSettingsValidationResult } from '@/lib/labelSort';
 import { getAllLanguages } from '@/lib/stateLanguage';
+import { ALL_STICKER_CATALOG } from '@/lib/stickerSvgLibrary';
 import type {
   CropSettings,
   FooterFontSize,
@@ -34,8 +35,8 @@ export const DEFAULT_CROP_SETTINGS: CropSettings = {
   footerFontSize: 'md',
   languageMode: 'auto',
   stickerEnabled: false,
-  stickerMode: 'preset',
-  stickerPresetId: 'happy-box',
+  stickerMode: 'auto-monument',
+  stickerPresetId: 'taj-mahal',
   stickerCustomDataUrl: null,
   stickerRenderStyle: 'dither',
   stickerThreshold: 128,
@@ -56,17 +57,26 @@ const VALID_SORT_MODES = new Set<SortMode>([
 ]);
 const VALID_FOOTER_STYLES = new Set<FooterStyle>(['thermal-bw', 'color']);
 const VALID_FOOTER_FONT_SIZES = new Set<FooterFontSize>(['sm', 'md', 'lg']);
-const VALID_STICKER_MODES = new Set<StickerMode>(['preset', 'custom']);
+const VALID_STICKER_MODES = new Set<StickerMode>([
+  'auto-monument',
+  'random-teddy',
+  'preset',
+  'custom',
+]);
 const VALID_STICKER_STYLES = new Set<StickerRenderStyle>(['dither', 'ascii']);
 const VALID_STICKER_SIDES = new Set<StickerSide>(['left', 'right']);
-const VALID_STICKER_PRESETS = new Set<StickerPresetId>([
-  'happy-box',
-  'namaste',
-  'five-star',
-  'thumbs-up',
-  'thank-you-heart',
-  'kaomoji-sparkle',
-]);
+const VALID_STICKER_PRESETS = new Set<StickerPresetId>(
+  ALL_STICKER_CATALOG.map((item) => item.id)
+);
+
+const LEGACY_STICKER_MIGRATION: Record<string, StickerPresetId> = {
+  'happy-box': 'teddy-gift',
+  namaste: 'teddy-namaste',
+  'five-star': 'teddy-star',
+  'thumbs-up': 'teddy-thumbsup',
+  'thank-you-heart': 'teddy-heart',
+  'kaomoji-sparkle': 'teddy-wave',
+};
 const VALID_LANGUAGE_CODES = new Set<LanguageCode>(
   getAllLanguages().map((lang) => lang.code)
 );
@@ -132,11 +142,13 @@ function sanitizeSettings(raw: unknown): CropSettings {
       ? (candidate.stickerMode as StickerMode)
       : DEFAULT_CROP_SETTINGS.stickerMode;
 
-  const stickerPresetId: StickerPresetId =
-    typeof candidate.stickerPresetId === 'string' &&
-    VALID_STICKER_PRESETS.has(candidate.stickerPresetId as StickerPresetId)
-      ? (candidate.stickerPresetId as StickerPresetId)
-      : DEFAULT_CROP_SETTINGS.stickerPresetId;
+  const rawPresetId = typeof candidate.stickerPresetId === 'string' ? candidate.stickerPresetId : '';
+  const migratedPresetId = LEGACY_STICKER_MIGRATION[rawPresetId] ?? rawPresetId;
+  const stickerPresetId: StickerPresetId = VALID_STICKER_PRESETS.has(
+    migratedPresetId as StickerPresetId
+  )
+    ? (migratedPresetId as StickerPresetId)
+    : DEFAULT_CROP_SETTINGS.stickerPresetId;
 
   const stickerRenderStyle: StickerRenderStyle =
     typeof candidate.stickerRenderStyle === 'string' &&

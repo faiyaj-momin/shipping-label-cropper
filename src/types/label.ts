@@ -4,19 +4,43 @@ export type PaymentType = 'cod' | 'prepaid' | 'unknown';
 
 export type PaperSize = '4x6' | '4x4' | 'a4-4up';
 
-export type StickerMode = 'preset' | 'custom';
+export type StickerMode = 'auto-monument' | 'random-teddy' | 'preset' | 'custom';
 
 export type StickerRenderStyle = 'dither' | 'ascii';
 
 export type StickerSide = 'left' | 'right';
 
-export type StickerPresetId =
-  | 'happy-box'
-  | 'namaste'
-  | 'five-star'
-  | 'thumbs-up'
-  | 'thank-you-heart'
-  | 'kaomoji-sparkle';
+export type StickerCategory = 'monument' | 'teddy';
+
+export type MonumentStickerId =
+  | 'taj-mahal'
+  | 'victoria-memorial'
+  | 'konark-sun-temple'
+  | 'brihadeshwara'
+  | 'hampi-chariot'
+  | 'hawa-mahal'
+  | 'gateway-india'
+  | 'charminar'
+  | 'kareng-ghar'
+  | 'rani-ki-vav'
+  | 'golden-temple'
+  | 'sanchi-stupa'
+  | 'nalanda'
+  | 'india-gate'
+  | 'basilica-goa'
+  | 'bekal-fort'
+  | 'baidyanath'
+  | 'ujjayanta-palace';
+
+export type TeddyStickerId =
+  | 'teddy-heart'
+  | 'teddy-gift'
+  | 'teddy-wave'
+  | 'teddy-namaste'
+  | 'teddy-star'
+  | 'teddy-thumbsup';
+
+export type StickerPresetId = MonumentStickerId | TeddyStickerId;
 
 export type LanguageCode =
   | 'en'

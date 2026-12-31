@@ -554,6 +554,8 @@ export function LabelCropperWorkspace({
                 renderStyle: settings.stickerRenderStyle,
                 threshold: settings.stickerThreshold,
                 side: settings.stickerSide,
+                customerState: label.state,
+                seedIndex: label.messageIndex,
               }
             : undefined,
           qr: settings.qrEnabled

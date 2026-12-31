@@ -14,7 +14,14 @@ import {
 } from 'lucide-react';
 import type { FooterQrOptions, FooterStickerOptions } from '@/lib/footerCanvas';
 import { getAllLanguages, resolveLanguageForState } from '@/lib/stateLanguage';
-import { getStickerPresets, prepareCustomStickerDataUrl } from '@/lib/stickerEngine';
+import {
+  MONUMENT_CATALOG,
+  TEDDY_CATALOG,
+  buildStickerSvgDataUrl,
+  getStickerCatalogItem,
+  prepareCustomStickerDataUrl,
+  resolveMonumentForState,
+} from '@/lib/stickerEngine';
 import type {
   CropSettings,
   FooterFontSize,
@@ -23,6 +30,8 @@ import type {
   PaperSize,
   Platform,
   SortMode,
+  StickerCategory,
+  StickerMode,
 } from '@/types/label';
 import { FooterCanvasPreview } from './LabelPreviewGrid';
 
@@ -119,8 +128,12 @@ export function SettingsPanel({
   isReparsing = false,
 }: SettingsPanelProps) {
   const [stickerUploadError, setStickerUploadError] = useState<string | null>(null);
+  const [stickerTab, setStickerTab] = useState<StickerCategory>(() =>
+    TEDDY_CATALOG.some((item) => item.id === settings.stickerPresetId)
+      ? 'teddy'
+      : 'monument'
+  );
   const languages = useMemo(() => getAllLanguages(), []);
-  const stickerPresets = useMemo(() => getStickerPresets(), []);
   const previewLanguage = useMemo(
     () => resolveLanguageForState(previewState, settings.languageMode),
     [previewState, settings.languageMode]
@@ -128,6 +141,10 @@ export function SettingsPanel({
   const previewLanguageMeta = useMemo(
     () => languages.find((lang) => lang.code === previewLanguage),
     [languages, previewLanguage]
+  );
+  const previewResolvedMonument = useMemo(
+    () => getStickerCatalogItem(resolveMonumentForState(previewState)),
+    [previewState]
   );
 
   const previewStickerOpts: FooterStickerOptions | undefined = useMemo(
@@ -141,6 +158,8 @@ export function SettingsPanel({
             renderStyle: settings.stickerRenderStyle,
             threshold: settings.stickerThreshold,
             side: settings.stickerSide,
+            customerState: previewState,
+            seedIndex: previewMessageIndex,
           }
         : undefined,
     [
@@ -151,6 +170,8 @@ export function SettingsPanel({
       settings.stickerRenderStyle,
       settings.stickerThreshold,
       settings.stickerSide,
+      previewState,
+      previewMessageIndex,
     ]
   );
 
@@ -682,52 +703,140 @@ export function SettingsPanel({
 
               {settings.stickerEnabled && (
                 <div className="space-y-2.5 pt-1">
-                  {/* Preset vs Upload */}
+                  {/* Selection Mode: Auto Monument / Random Teddy / Pick / Upload */}
                   <div className="grid grid-cols-2 gap-1.5">
-                    {(['preset', 'custom'] as const).map((mode) => (
+                    {(
+                      [
+                        { id: 'auto-monument', label: 'Auto by State' },
+                        { id: 'random-teddy', label: 'Random Teddy' },
+                        { id: 'preset', label: 'Pick Sticker' },
+                        { id: 'custom', label: 'Upload Image' },
+                      ] as Array<{ id: StickerMode; label: string }>
+                    ).map((mode) => (
                       <button
-                        key={mode}
+                        key={mode.id}
                         type="button"
-                        onClick={() => onUpdateSetting('stickerMode', mode)}
+                        onClick={() => onUpdateSetting('stickerMode', mode.id)}
                         className={[
                           'rounded-md border px-2 py-1 text-[11px] font-semibold transition-colors',
-                          settings.stickerMode === mode
+                          settings.stickerMode === mode.id
                             ? 'border-slate-900 bg-slate-900 text-white'
                             : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300',
                         ].join(' ')}
                       >
-                        {mode === 'preset' ? 'Built-in Gallery' : 'Upload Image'}
+                        {mode.label}
                       </button>
                     ))}
                   </div>
 
-                  {settings.stickerMode === 'preset' ? (
-                    <div className="grid grid-cols-2 gap-1.5">
-                      {stickerPresets.map((preset) => {
-                        const active = settings.stickerPresetId === preset.id;
-                        return (
-                          <button
-                            key={preset.id}
-                            type="button"
-                            onClick={() => onUpdateSetting('stickerPresetId', preset.id)}
-                            className={[
-                              'rounded-lg border px-2 py-1.5 text-left transition-colors',
-                              active
-                                ? 'border-slate-900 bg-slate-900 text-white'
-                                : 'border-slate-200 bg-white text-slate-800 hover:border-slate-300',
-                            ].join(' ')}
-                          >
-                            <span className="block text-[10px] font-mono opacity-80">
-                              {preset.previewTag}
-                            </span>
-                            <span className="block text-[11px] font-semibold leading-tight">
-                              {preset.label}
-                            </span>
-                          </button>
-                        );
-                      })}
+                  {settings.stickerMode === 'auto-monument' && (
+                    <div className="flex items-center gap-2.5 rounded-lg border border-slate-200 bg-white p-2">
+                      <img
+                        src={buildStickerSvgDataUrl(previewResolvedMonument.id)}
+                        alt=""
+                        className="h-11 w-11 shrink-0 rounded-md border border-slate-200 bg-slate-50 object-contain p-0.5"
+                      />
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-semibold text-slate-900">
+                          Ministry of Culture Heritage Auto-Match
+                        </p>
+                        <p className="text-[10px] leading-snug text-slate-500">
+                          Automatically prints the buyer&apos;s state landmark (e.g.{' '}
+                          <span className="font-semibold text-slate-700">
+                            {previewResolvedMonument.badgeText}
+                          </span>
+                          ).
+                        </p>
+                      </div>
                     </div>
-                  ) : (
+                  )}
+
+                  {settings.stickerMode === 'random-teddy' && (
+                    <div className="space-y-1.5 rounded-lg border border-slate-200 bg-white p-2">
+                      <p className="text-[11px] font-semibold text-slate-900">
+                        Varied Teddy Bear Stickers per Order
+                      </p>
+                      <div className="grid grid-cols-6 gap-1">
+                        {TEDDY_CATALOG.map((teddy) => (
+                          <img
+                            key={teddy.id}
+                            src={buildStickerSvgDataUrl(teddy.id)}
+                            alt={teddy.title}
+                            title={teddy.title}
+                            className="h-9 w-full rounded border border-slate-200 bg-slate-50 object-contain p-0.5"
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {settings.stickerMode === 'preset' && (
+                    <div className="space-y-2">
+                      <div className="grid grid-cols-2 gap-1 rounded-lg bg-slate-200/70 p-0.5">
+                        <button
+                          type="button"
+                          onClick={() => setStickerTab('monument')}
+                          className={[
+                            'rounded-md px-2 py-1 text-[11px] font-semibold transition-colors',
+                            stickerTab === 'monument'
+                              ? 'bg-white text-slate-900 shadow-2xs'
+                              : 'text-slate-600 hover:text-slate-900',
+                          ].join(' ')}
+                        >
+                          Monuments ({MONUMENT_CATALOG.length})
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setStickerTab('teddy')}
+                          className={[
+                            'rounded-md px-2 py-1 text-[11px] font-semibold transition-colors',
+                            stickerTab === 'teddy'
+                              ? 'bg-white text-slate-900 shadow-2xs'
+                              : 'text-slate-600 hover:text-slate-900',
+                          ].join(' ')}
+                        >
+                          Teddy Bears ({TEDDY_CATALOG.length})
+                        </button>
+                      </div>
+
+                      <div className="grid max-h-56 grid-cols-2 gap-1.5 overflow-y-auto pr-0.5">
+                        {(stickerTab === 'monument' ? MONUMENT_CATALOG : TEDDY_CATALOG).map(
+                          (preset) => {
+                            const active = settings.stickerPresetId === preset.id;
+                            return (
+                              <button
+                                key={preset.id}
+                                type="button"
+                                onClick={() => onUpdateSetting('stickerPresetId', preset.id)}
+                                className={[
+                                  'flex items-center gap-2 rounded-lg border p-1.5 text-left transition-colors',
+                                  active
+                                    ? 'border-slate-900 bg-slate-900 text-white'
+                                    : 'border-slate-200 bg-white text-slate-800 hover:border-slate-300',
+                                ].join(' ')}
+                              >
+                                <img
+                                  src={buildStickerSvgDataUrl(preset.id)}
+                                  alt=""
+                                  className="h-9 w-9 shrink-0 rounded border border-slate-200 bg-white object-contain p-0.5"
+                                />
+                                <span className="min-w-0">
+                                  <span className="block truncate text-[11px] font-semibold leading-tight">
+                                    {preset.title}
+                                  </span>
+                                  <span className="block truncate text-[9.5px] opacity-75">
+                                    {preset.stateLabel ?? preset.badgeText}
+                                  </span>
+                                </span>
+                              </button>
+                            );
+                          }
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {settings.stickerMode === 'custom' && (
                     <div className="space-y-1.5">
                       <label className="flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-dashed border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 hover:border-slate-400">
                         <Upload className="h-3.5 w-3.5" aria-hidden="true" />
@@ -748,7 +857,7 @@ export function SettingsPanel({
                           type="button"
                           onClick={() => {
                             onUpdateSetting('stickerCustomDataUrl', null);
-                            onUpdateSetting('stickerMode', 'preset');
+                            onUpdateSetting('stickerMode', 'auto-monument');
                           }}
                           className="text-[11px] font-medium text-red-600 hover:underline"
                         >
