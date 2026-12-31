@@ -453,8 +453,32 @@ export function LabelCropperWorkspace({
   }, [settings.languageMode]);
 
   const handleRemoveDuplicates = useCallback(() => {
-    setLabels((prev) => deduplicateByOrderId(prev).uniqueLabels);
-  }, []);
+    const { uniqueLabels } = deduplicateByOrderId(labelsRef.current);
+    const activeFileIds = new Set(uniqueLabels.map((l) => l.fileId));
+    for (const fileId of Array.from(sourceFilesRef.current.keys())) {
+      if (!activeFileIds.has(fileId)) {
+        sourceFilesRef.current.delete(fileId);
+        fileNamesRef.current.delete(fileId);
+      }
+    }
+    setLabels(uniqueLabels);
+    setSourceSnapshot(new Map(sourceFilesRef.current));
+
+    if (
+      courierFilter !== 'all' &&
+      !uniqueLabels.some(
+        (l) => (l.courier?.trim() || 'Unknown').toLowerCase() === courierFilter.toLowerCase()
+      )
+    ) {
+      setCourierFilter('all');
+    }
+    if (
+      paymentFilter !== 'all' &&
+      !uniqueLabels.some((l) => l.paymentType === paymentFilter)
+    ) {
+      setPaymentFilter('all');
+    }
+  }, [courierFilter, paymentFilter]);
 
   const handleClearAll = useCallback(() => {
     sessionEpochRef.current += 1;

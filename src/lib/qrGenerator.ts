@@ -28,7 +28,7 @@ export function normalizeQrTarget(raw: string): string | null {
   }
 
   const compactPhone = trimmed.replace(/[\s\-().+]/g, '');
-  const indianPhoneMatch = compactPhone.match(/^(?:91)?([6-9]\d{9})$/);
+  const indianPhoneMatch = compactPhone.match(/^(?:91|0)?([6-9]\d{9})$/);
   if (indianPhoneMatch) {
     return `https://wa.me/91${indianPhoneMatch[1]}`;
   }

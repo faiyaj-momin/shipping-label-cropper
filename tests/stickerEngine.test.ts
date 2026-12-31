@@ -109,5 +109,24 @@ describe('stickerEngine', () => {
     });
 
     expect(fillText.mock.calls.some((c) => String(c[0]).includes('◕ヮ◕'))).toBe(true);
+
+    fillText.mockClear();
+    drawStickerOnCanvas(ctx, {
+      mode: 'custom',
+      presetId: 'happy-box',
+      customDataUrl: null,
+      renderStyle: 'dither',
+      threshold: 128,
+      x: 20,
+      y: 60,
+      boxSizePx: 190,
+      darkColor: '#000000',
+      lightColor: '#FFFFFF',
+      accentColor: '#F3E5CE',
+      fontStack: '"Noto Sans", sans-serif',
+      loadedImage: null,
+    });
+    expect(fillText.mock.calls.some((c) => c[0] === 'UPLOAD IMAGE')).toBe(true);
+    expect(fillText.mock.calls.some((c) => c[0] === 'HAPPY ORDER!')).toBe(false);
   });
 });

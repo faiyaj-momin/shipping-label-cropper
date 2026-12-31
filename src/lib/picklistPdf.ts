@@ -111,10 +111,10 @@ export async function composePicklistPages(
     summaryLine
   );
 
-  // Courier breakdown strip
+  // Courier breakdown strip (ASCII separator so sanitizeAscii never emits '?')
   const courierText = summary.courierBreakdown
     .map((c) => `${c.courier}: ${c.orders} (${c.pieces} pcs)`)
-    .join('  •  ');
+    .join('  |  ');
   const courierLabel = truncateTextToWidth(
     `Couriers: ${courierText}`,
     fontRegular,

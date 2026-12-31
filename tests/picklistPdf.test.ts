@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { PDFDocument } from 'pdf-lib';
+import { describe, expect, it, vi } from 'vitest';
+import { PDFDocument, PDFPage } from 'pdf-lib';
 import { buildPicklistPdf } from '@/lib/picklistPdf';
 import type { ParsedLabelPage } from '@/types/label';
 
@@ -47,5 +47,24 @@ describe('picklistPdf', () => {
 
   it('rejects empty label lists', async () => {
     await expect(buildPicklistPdf([], '4x6')).rejects.toThrow(/no labels/i);
+  });
+
+  it('uses ASCII separator between multiple couriers without ? replacement', async () => {
+    const labels = [
+      { ...makeLabel(0, 'SKU_A', 1), courier: 'Valmo' },
+      { ...makeLabel(1, 'SKU_B', 2), courier: 'Delhivery' },
+    ];
+    const drawTextSpy = vi.spyOn(PDFPage.prototype, 'drawText');
+    try {
+      await buildPicklistPdf(labels, '4x6');
+      const courierLine = drawTextSpy.mock.calls
+        .map((c) => String(c[0]))
+        .find((t) => t.startsWith('Couriers:'));
+      expect(courierLine).toBeDefined();
+      expect(courierLine).toContain('|');
+      expect(courierLine).not.toContain('?');
+    } finally {
+      drawTextSpy.mockRestore();
+    }
   });
 });

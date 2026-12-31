@@ -377,15 +377,16 @@ export function buildPicklistSummary(labels: ParsedLabelPage[]): PicklistSummary
     } else {
       for (const item of label.skus) {
         const skuName = item.sku.trim() || 'Unknown SKU';
-        const existing = skuMap.get(skuName);
-        const isFirstHitInOrder = !seenInOrder.has(skuName.toLowerCase());
-        seenInOrder.add(skuName.toLowerCase());
+        const skuKey = skuName.toLowerCase();
+        const existing = skuMap.get(skuKey);
+        const isFirstHitInOrder = !seenInOrder.has(skuKey);
+        seenInOrder.add(skuKey);
         if (existing) {
           if (isFirstHitInOrder) existing.orders += 1;
           existing.totalQty += item.qty;
           if (label.isMultiSku) existing.hasMultiSku = true;
         } else {
-          skuMap.set(skuName, {
+          skuMap.set(skuKey, {
             sku: skuName,
             orders: 1,
             totalQty: item.qty,

@@ -429,25 +429,41 @@ export function LabelPreviewGrid({
         ? 'aspect-[285.5/409]'
         : 'aspect-[2/3]';
 
-  const stickerOpts: FooterStickerOptions | undefined = settings.stickerEnabled
-    ? {
-        enabled: true,
-        mode: settings.stickerMode,
-        presetId: settings.stickerPresetId,
-        customDataUrl: settings.stickerCustomDataUrl,
-        renderStyle: settings.stickerRenderStyle,
-        threshold: settings.stickerThreshold,
-        side: settings.stickerSide,
-      }
-    : undefined;
+  const stickerOpts: FooterStickerOptions | undefined = useMemo(
+    () =>
+      settings.stickerEnabled
+        ? {
+            enabled: true,
+            mode: settings.stickerMode,
+            presetId: settings.stickerPresetId,
+            customDataUrl: settings.stickerCustomDataUrl,
+            renderStyle: settings.stickerRenderStyle,
+            threshold: settings.stickerThreshold,
+            side: settings.stickerSide,
+          }
+        : undefined,
+    [
+      settings.stickerEnabled,
+      settings.stickerMode,
+      settings.stickerPresetId,
+      settings.stickerCustomDataUrl,
+      settings.stickerRenderStyle,
+      settings.stickerThreshold,
+      settings.stickerSide,
+    ]
+  );
 
-  const qrOpts: FooterQrOptions | undefined = settings.qrEnabled
-    ? {
-        enabled: true,
-        input: settings.qrInput,
-        caption: settings.qrCaption,
-      }
-    : undefined;
+  const qrOpts: FooterQrOptions | undefined = useMemo(
+    () =>
+      settings.qrEnabled
+        ? {
+            enabled: true,
+            input: settings.qrInput,
+            caption: settings.qrCaption,
+          }
+        : undefined,
+    [settings.qrEnabled, settings.qrInput, settings.qrCaption]
+  );
 
   return (
     <section aria-label="Label Previews" className="space-y-3">

@@ -8,6 +8,7 @@ import {
 describe('qrGenerator', () => {
   it('normalizes 10-digit WhatsApp numbers and URLs cleanly', () => {
     expect(normalizeQrTarget('9876543210')).toBe('https://wa.me/919876543210');
+    expect(normalizeQrTarget('09876543210')).toBe('https://wa.me/919876543210');
     expect(normalizeQrTarget('+91 98765-43210')).toBe('https://wa.me/919876543210');
     expect(normalizeQrTarget('wa.me/919876543210')).toBe('https://wa.me/919876543210');
     expect(normalizeQrTarget('https://vistaratextile.in/shop')).toBe(

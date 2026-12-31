@@ -25,11 +25,13 @@ export function getStickerPresets(): StickerPresetMeta[] {
 
 const ASCII_RAMP = ['@', '#', '%', '*', '+', ':', '.', ' '] as const;
 
+const MAX_STICKER_DATA_URL_LENGTH = 240_000;
+const MAX_IMAGE_CACHE_ENTRIES = 10;
 const imageCache = new Map<string, Promise<HTMLImageElement | null>>();
 
 /**
  * Loads and caches an HTMLImageElement from a data URL for synchronous Canvas drawing.
- * Returns null in SSR or if decoding fails.
+ * Returns null in SSR or if decoding fails (evicting failed entries).
  */
 export function loadStickerImage(
   dataUrl: string | null | undefined
@@ -42,10 +44,20 @@ export function loadStickerImage(
     return existing;
   }
 
+  if (imageCache.size >= MAX_IMAGE_CACHE_ENTRIES) {
+    const oldestKey = imageCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      imageCache.delete(oldestKey);
+    }
+  }
+
   const promise = new Promise<HTMLImageElement | null>((resolve) => {
     const img = new Image();
     img.onload = () => resolve(img);
-    img.onerror = () => resolve(null);
+    img.onerror = () => {
+      imageCache.delete(dataUrl);
+      resolve(null);
+    };
     img.src = dataUrl;
   });
 
@@ -235,19 +247,49 @@ export async function prepareCustomStickerDataUrl(
     const cropW = maxX >= minX ? maxX - minX + 1 : srcW;
     const cropH = maxY >= minY ? maxY - minY + 1 : srcH;
 
-    const scale = Math.min(1, maxDim / Math.max(cropW, cropH));
-    const outW = Math.max(1, Math.round(cropW * scale));
-    const outH = Math.max(1, Math.round(cropH * scale));
+    const dimsToTry = [maxDim, 160, 120, 96].filter(
+      (d, idx, arr) => d > 0 && arr.indexOf(d) === idx
+    );
+    let lastDataUrl = '';
 
-    const out = document.createElement('canvas');
-    out.width = outW;
-    out.height = outH;
-    const oCtx = out.getContext('2d');
-    if (!oCtx) {
-      throw new Error('2D canvas context unavailable');
+    for (const targetDim of dimsToTry) {
+      const scale = Math.min(1, targetDim / Math.max(cropW, cropH));
+      const outW = Math.max(1, Math.round(cropW * scale));
+      const outH = Math.max(1, Math.round(cropH * scale));
+
+      const out = document.createElement('canvas');
+      out.width = outW;
+      out.height = outH;
+      const oCtx = out.getContext('2d');
+      if (!oCtx) {
+        throw new Error('2D canvas context unavailable');
+      }
+      oCtx.drawImage(work, cropX, cropY, cropW, cropH, 0, 0, outW, outH);
+      lastDataUrl = out.toDataURL('image/png');
+      if (lastDataUrl.length <= MAX_STICKER_DATA_URL_LENGTH) {
+        return lastDataUrl;
+      }
+
+      // Fallback to compact opaque JPEG on white if full RGBA PNG is too large
+      const jpgOut = document.createElement('canvas');
+      jpgOut.width = outW;
+      jpgOut.height = outH;
+      const jCtx = jpgOut.getContext('2d');
+      if (jCtx) {
+        jCtx.fillStyle = '#FFFFFF';
+        jCtx.fillRect(0, 0, outW, outH);
+        jCtx.drawImage(out, 0, 0);
+        const jpegUrl = jpgOut.toDataURL('image/jpeg', 0.85);
+        if (jpegUrl.length <= MAX_STICKER_DATA_URL_LENGTH) {
+          return jpegUrl;
+        }
+        lastDataUrl = jpegUrl;
+      }
     }
-    oCtx.drawImage(work, cropX, cropY, cropW, cropH, 0, 0, outW, outH);
-    return out.toDataURL('image/png');
+
+    throw new Error(
+      `Sticker image is too large (${Math.round(lastDataUrl.length / 1024)} KB) even after compression. Try a smaller PNG/WebP.`
+    );
   } finally {
     URL.revokeObjectURL(objectUrl);
   }
@@ -497,68 +539,91 @@ export function drawStickerOnCanvas(
   ctx: CanvasRenderingContext2D,
   options: DrawStickerOptions
 ): void {
-  if (options.mode === 'custom' && options.loadedImage && typeof document !== 'undefined') {
-    const { loadedImage, renderStyle, threshold, x, y, boxSizePx, darkColor, lightColor } =
-      options;
-    const iw = loadedImage.naturalWidth || loadedImage.width;
-    const ih = loadedImage.naturalHeight || loadedImage.height;
-    if (iw > 0 && ih > 0) {
-      const targetSample = renderStyle === 'ascii' ? 28 : 96;
-      const aspect = iw / ih;
-      const sw = aspect >= 1 ? targetSample : Math.max(8, Math.round(targetSample * aspect));
-      const sh = aspect >= 1 ? Math.max(8, Math.round(targetSample / aspect)) : targetSample;
+  if (options.mode === 'custom') {
+    if (options.loadedImage && typeof document !== 'undefined') {
+      const { loadedImage, renderStyle, threshold, x, y, boxSizePx, darkColor, lightColor } =
+        options;
+      const iw = loadedImage.naturalWidth || loadedImage.width;
+      const ih = loadedImage.naturalHeight || loadedImage.height;
+      if (iw > 0 && ih > 0) {
+        const targetSample = renderStyle === 'ascii' ? 28 : 96;
+        const aspect = iw / ih;
+        const sw = aspect >= 1 ? targetSample : Math.max(8, Math.round(targetSample * aspect));
+        const sh = aspect >= 1 ? Math.max(8, Math.round(targetSample / aspect)) : targetSample;
 
-      const temp = document.createElement('canvas');
-      temp.width = sw;
-      temp.height = sh;
-      const tCtx = temp.getContext('2d');
-      if (tCtx) {
-        tCtx.drawImage(loadedImage, 0, 0, sw, sh);
-        const imgData = tCtx.getImageData(0, 0, sw, sh);
+        const temp = document.createElement('canvas');
+        temp.width = sw;
+        temp.height = sh;
+        const tCtx = temp.getContext('2d');
+        if (tCtx) {
+          tCtx.drawImage(loadedImage, 0, 0, sw, sh);
+          const imgData = tCtx.getImageData(0, 0, sw, sh);
 
-        if (renderStyle === 'ascii') {
-          const cols = Math.min(26, Math.max(12, Math.round(sw * 0.9)));
-          const rows = Math.min(20, Math.max(10, Math.round(sh * 0.68)));
-          const lines = imageDataToAsciiGrid(imgData.data, sw, sh, cols, rows, threshold);
+          if (renderStyle === 'ascii') {
+            const cols = Math.min(26, Math.max(12, Math.round(sw * 0.9)));
+            const rows = Math.min(20, Math.max(10, Math.round(sh * 0.68)));
+            const lines = imageDataToAsciiGrid(imgData.data, sw, sh, cols, rows, threshold);
+            ctx.save();
+            ctx.fillStyle = lightColor;
+            ctx.strokeStyle = darkColor;
+            ctx.lineWidth = 2;
+            traceRoundedBox(ctx, x + 2, y + 2, boxSizePx - 4, boxSizePx - 4, 14);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = darkColor;
+            const fontSize = Math.max(7, Math.floor((boxSizePx - 16) / (rows * 0.95)));
+            ctx.font = `700 ${fontSize}px "Courier New", monospace`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            const cx = x + boxSizePx / 2;
+            const lineH = (boxSizePx - 18) / Math.max(1, lines.length);
+            const startY = y + 9 + lineH / 2;
+            lines.forEach((line, idx) => {
+              ctx.fillText(line, cx, startY + idx * lineH, boxSizePx - 14);
+            });
+            ctx.restore();
+            return;
+          }
+
+          const dithered = floydSteinbergDither(imgData.data, sw, sh, threshold);
+          imgData.data.set(dithered);
+          tCtx.putImageData(imgData, 0, 0);
+
           ctx.save();
-          ctx.fillStyle = lightColor;
-          ctx.strokeStyle = darkColor;
-          ctx.lineWidth = 2;
-          traceRoundedBox(ctx, x + 2, y + 2, boxSizePx - 4, boxSizePx - 4, 14);
-          ctx.fill();
-          ctx.stroke();
-
-          ctx.fillStyle = darkColor;
-          const fontSize = Math.max(7, Math.floor((boxSizePx - 16) / (rows * 0.95)));
-          ctx.font = `700 ${fontSize}px "Courier New", monospace`;
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          const cx = x + boxSizePx / 2;
-          const lineH = (boxSizePx - 18) / Math.max(1, lines.length);
-          const startY = y + 9 + lineH / 2;
-          lines.forEach((line, idx) => {
-            ctx.fillText(line, cx, startY + idx * lineH, boxSizePx - 14);
-          });
+          const scale = Math.min((boxSizePx - 10) / sw, (boxSizePx - 10) / sh);
+          const dw = sw * scale;
+          const dh = sh * scale;
+          const dx = x + (boxSizePx - dw) / 2;
+          const dy = y + (boxSizePx - dh) / 2;
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(temp, dx, dy, dw, dh);
           ctx.restore();
           return;
         }
-
-        const dithered = floydSteinbergDither(imgData.data, sw, sh, threshold);
-        imgData.data.set(dithered);
-        tCtx.putImageData(imgData, 0, 0);
-
-        ctx.save();
-        const scale = Math.min((boxSizePx - 10) / sw, (boxSizePx - 10) / sh);
-        const dw = sw * scale;
-        const dh = sh * scale;
-        const dx = x + (boxSizePx - dw) / 2;
-        const dy = y + (boxSizePx - dh) / 2;
-        ctx.imageSmoothingEnabled = false;
-        ctx.drawImage(temp, dx, dy, dw, dh);
-        ctx.restore();
-        return;
       }
     }
+
+    // Empty/placeholder frame when custom mode is active without an uploaded image
+    ctx.save();
+    ctx.fillStyle = options.lightColor;
+    ctx.strokeStyle = options.darkColor;
+    ctx.lineWidth = 2;
+    traceRoundedBox(ctx, options.x + 2, options.y + 2, options.boxSizePx - 4, options.boxSizePx - 4, 14);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = options.darkColor;
+    ctx.font = `700 13px ${options.fontStack}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(
+      'UPLOAD IMAGE',
+      options.x + options.boxSizePx / 2,
+      options.y + options.boxSizePx / 2,
+      options.boxSizePx - 16
+    );
+    ctx.restore();
+    return;
   }
 
   drawPresetSticker(ctx, options);
