@@ -621,7 +621,7 @@ describe('footerCanvas', () => {
       sticker: {
         enabled: true,
         mode: 'preset',
-        presetId: 'happy-box',
+        presetId: 'taj-mahal',
         customDataUrl: null,
         renderStyle: 'dither',
         threshold: 128,
@@ -637,7 +637,7 @@ describe('footerCanvas', () => {
 
     const renderedTexts = ops.texts.map((t) => t.text);
     expect(renderedTexts).toContain('VISTARA TEXTILE');
-    expect(renderedTexts).toContain('HAPPY ORDER!');
+    expect(renderedTexts).toContain('TAJ MAHAL · UP');
     expect(renderedTexts).toContain('WhatsApp Support');
     expect(renderedTexts).toContain('★ USE CODE VISTARA10 FOR 10% OFF ★');
     expect(renderedTexts).toContain('| 4.3 / 5');

@@ -20,7 +20,7 @@ import {
   type PlacementRect,
 } from '@/lib/pdfComposer';
 import { getAllLanguages, resolveLanguageForState } from '@/lib/stateLanguage';
-import { loadStickerImage } from '@/lib/stickerEngine';
+import { getStickerDataUrlForRender, loadStickerImage } from '@/lib/stickerEngine';
 import type {
   CropBox,
   CropSettings,
@@ -74,11 +74,23 @@ export function FooterCanvasPreview({
     const renderFooter = async () => {
       let loadedImage: HTMLImageElement | null = null;
       try {
+        const stickerUrl = sticker?.enabled
+          ? getStickerDataUrlForRender({
+              mode: sticker.mode,
+              presetId: sticker.presetId,
+              customDataUrl: sticker.customDataUrl,
+              state: sticker.customerState,
+              seedIndex: sticker.seedIndex,
+              style: {
+                darkColor: style === 'color' ? '#111827' : '#000000',
+                lightColor: '#FFFFFF',
+                accentColor: style === 'color' ? '#F3E5CE' : '#E5E7EB',
+              },
+            })
+          : null;
         const [, img] = await Promise.all([
           ensureLanguageFontsLoaded([language]),
-          sticker?.enabled && sticker.mode === 'custom' && sticker.customDataUrl
-            ? loadStickerImage(sticker.customDataUrl)
-            : Promise.resolve(null),
+          stickerUrl ? loadStickerImage(stickerUrl) : Promise.resolve(null),
         ]);
         loadedImage = img;
       } catch {
@@ -582,7 +594,15 @@ export function LabelPreviewGrid({
                       language={resolvedLang}
                       messageIndex={label.messageIndex}
                       platform={label.platform}
-                      sticker={stickerOpts}
+                      sticker={
+                        stickerOpts
+                          ? {
+                              ...stickerOpts,
+                              customerState: label.state,
+                              seedIndex: label.messageIndex,
+                            }
+                          : undefined
+                      }
                       qr={qrOpts}
                       promoText={settings.promoText}
                       ariaLabel={`Footer preview for label ${index + 1} (${shortLangLabel})`}

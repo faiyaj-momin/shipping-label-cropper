@@ -1,36 +1,216 @@
+import { normalizeStateName } from '@/lib/stateLanguage';
+import {
+  ALL_STICKER_CATALOG,
+  buildStickerSvgDataUrl,
+  getStickerCatalogItem,
+  MONUMENT_CATALOG,
+  TEDDY_CATALOG,
+  type StickerCatalogItem,
+  type StickerSvgStyle,
+} from '@/lib/stickerSvgLibrary';
 import type {
+  MonumentStickerId,
   StickerMode,
   StickerPresetId,
   StickerRenderStyle,
 } from '@/types/label';
 
-export interface StickerPresetMeta {
-  id: StickerPresetId;
-  label: string;
-  previewTag: string;
+export {
+  ALL_STICKER_CATALOG,
+  buildStickerSvgDataUrl,
+  getStickerCatalogItem,
+  MONUMENT_CATALOG,
+  TEDDY_CATALOG,
+};
+export type { StickerCatalogItem, StickerSvgStyle };
+
+export function getStickerPresets(): StickerCatalogItem[] {
+  return ALL_STICKER_CATALOG;
 }
 
-export const STICKER_PRESETS: StickerPresetMeta[] = [
-  { id: 'happy-box', label: 'Happy Parcel', previewTag: '📦 ^_^' },
-  { id: 'namaste', label: 'Namaste', previewTag: '🙏 NAMASTE' },
-  { id: 'five-star', label: '5-Star Badge', previewTag: '★ 5/5 ★' },
-  { id: 'thumbs-up', label: 'Thumbs Up', previewTag: '👍 SUPER' },
-  { id: 'thank-you-heart', label: 'Heart Gift', previewTag: '♥ THANKS' },
-  { id: 'kaomoji-sparkle', label: 'ASCII Kaomoji', previewTag: '(ﾉ◕ヮ◕)ﾉ✧' },
-];
+const STATE_TO_MONUMENT: Record<string, MonumentStickerId> = {
+  'uttar pradesh': 'taj-mahal',
+  up: 'taj-mahal',
+  'in-up': 'taj-mahal',
+  'west bengal': 'victoria-memorial',
+  wb: 'victoria-memorial',
+  'in-wb': 'victoria-memorial',
+  calcutta: 'victoria-memorial',
+  kolkata: 'victoria-memorial',
+  odisha: 'konark-sun-temple',
+  orissa: 'konark-sun-temple',
+  or: 'konark-sun-temple',
+  od: 'konark-sun-temple',
+  'in-or': 'konark-sun-temple',
+  'in-od': 'konark-sun-temple',
+  'tamil nadu': 'brihadeshwara',
+  tn: 'brihadeshwara',
+  'in-tn': 'brihadeshwara',
+  madras: 'brihadeshwara',
+  puducherry: 'brihadeshwara',
+  pondicherry: 'brihadeshwara',
+  'in-py': 'brihadeshwara',
+  karnataka: 'hampi-chariot',
+  ka: 'hampi-chariot',
+  'in-ka': 'hampi-chariot',
+  bangalore: 'hampi-chariot',
+  mysore: 'hampi-chariot',
+  rajasthan: 'hawa-mahal',
+  rj: 'hawa-mahal',
+  'in-rj': 'hawa-mahal',
+  maharashtra: 'gateway-india',
+  mh: 'gateway-india',
+  'in-mh': 'gateway-india',
+  bombay: 'gateway-india',
+  mumbai: 'gateway-india',
+  telangana: 'charminar',
+  tg: 'charminar',
+  ts: 'charminar',
+  'in-tg': 'charminar',
+  'in-ts': 'charminar',
+  'andhra pradesh': 'charminar',
+  ap: 'charminar',
+  'in-ap': 'charminar',
+  assam: 'kareng-ghar',
+  as: 'kareng-ghar',
+  'in-as': 'kareng-ghar',
+  'arunachal pradesh': 'kareng-ghar',
+  'in-ar': 'kareng-ghar',
+  meghalaya: 'kareng-ghar',
+  'in-ml': 'kareng-ghar',
+  manipur: 'kareng-ghar',
+  'in-mn': 'kareng-ghar',
+  mizoram: 'kareng-ghar',
+  'in-mz': 'kareng-ghar',
+  nagaland: 'kareng-ghar',
+  'in-nl': 'kareng-ghar',
+  gujarat: 'rani-ki-vav',
+  gj: 'rani-ki-vav',
+  'in-gj': 'rani-ki-vav',
+  'dadra and nagar haveli and daman and diu': 'rani-ki-vav',
+  'dadra and nagar haveli': 'rani-ki-vav',
+  'daman and diu': 'rani-ki-vav',
+  'in-dn': 'rani-ki-vav',
+  'in-dd': 'rani-ki-vav',
+  'in-dh': 'rani-ki-vav',
+  punjab: 'golden-temple',
+  pb: 'golden-temple',
+  'in-pb': 'golden-temple',
+  chandigarh: 'golden-temple',
+  'in-ch': 'golden-temple',
+  'himachal pradesh': 'golden-temple',
+  hp: 'golden-temple',
+  'in-hp': 'golden-temple',
+  'jammu and kashmir': 'golden-temple',
+  'jammu & kashmir': 'golden-temple',
+  'in-jk': 'golden-temple',
+  ladakh: 'golden-temple',
+  'in-la': 'golden-temple',
+  'madhya pradesh': 'sanchi-stupa',
+  mp: 'sanchi-stupa',
+  'in-mp': 'sanchi-stupa',
+  chhattisgarh: 'sanchi-stupa',
+  chattisgarh: 'sanchi-stupa',
+  cg: 'sanchi-stupa',
+  'in-cg': 'sanchi-stupa',
+  'in-ct': 'sanchi-stupa',
+  bihar: 'nalanda',
+  br: 'nalanda',
+  'in-br': 'nalanda',
+  delhi: 'india-gate',
+  'nct of delhi': 'india-gate',
+  'new delhi': 'india-gate',
+  dl: 'india-gate',
+  'in-dl': 'india-gate',
+  haryana: 'india-gate',
+  hr: 'india-gate',
+  'in-hr': 'india-gate',
+  uttarakhand: 'india-gate',
+  uttaranchal: 'india-gate',
+  uk: 'india-gate',
+  'in-uk': 'india-gate',
+  'in-ut': 'india-gate',
+  goa: 'basilica-goa',
+  'in-ga': 'basilica-goa',
+  kerala: 'bekal-fort',
+  kl: 'bekal-fort',
+  'in-kl': 'bekal-fort',
+  lakshadweep: 'bekal-fort',
+  'in-ld': 'bekal-fort',
+  jharkhand: 'baidyanath',
+  jh: 'baidyanath',
+  'in-jh': 'baidyanath',
+  tripura: 'ujjayanta-palace',
+  'in-tr': 'ujjayanta-palace',
+  sikkim: 'ujjayanta-palace',
+  'in-sk': 'ujjayanta-palace',
+  'andaman and nicobar islands': 'india-gate',
+  'andaman & nicobar islands': 'india-gate',
+  'in-an': 'india-gate',
+};
 
-export function getStickerPresets(): StickerPresetMeta[] {
-  return STICKER_PRESETS;
+/**
+ * Resolves a buyer's Indian state/UT to a Ministry of Culture heritage monument sticker ID.
+ */
+export function resolveMonumentForState(state: string | null | undefined): MonumentStickerId {
+  if (!state) return 'taj-mahal';
+  const normalized = normalizeStateName(state);
+  if (!normalized) return 'taj-mahal';
+  if (STATE_TO_MONUMENT[normalized]) {
+    return STATE_TO_MONUMENT[normalized];
+  }
+  for (const [key, monumentId] of Object.entries(STATE_TO_MONUMENT)) {
+    if (key.length > 2 && normalized.includes(key)) {
+      return monumentId;
+    }
+  }
+  return 'taj-mahal';
+}
+
+/**
+ * Resolves the effective sticker preset ID for an order label.
+ */
+export function resolveStickerPresetForLabel(options: {
+  mode: StickerMode;
+  presetId: StickerPresetId;
+  state?: string | null;
+  seedIndex?: number;
+}): StickerPresetId {
+  if (options.mode === 'auto-monument') {
+    return resolveMonumentForState(options.state);
+  }
+  if (options.mode === 'random-teddy') {
+    const idx = Math.abs(Math.floor(options.seedIndex ?? 0)) % TEDDY_CATALOG.length;
+    return TEDDY_CATALOG[idx].id;
+  }
+  return options.presetId;
+}
+
+/**
+ * Computes the image/SVG data URL that must be preloaded before synchronous Canvas drawing.
+ */
+export function getStickerDataUrlForRender(options: {
+  mode: StickerMode;
+  presetId: StickerPresetId;
+  customDataUrl: string | null;
+  state?: string | null;
+  seedIndex?: number;
+  style?: StickerSvgStyle;
+}): string | null {
+  if (options.mode === 'custom') {
+    return options.customDataUrl;
+  }
+  const effectiveId = resolveStickerPresetForLabel(options);
+  return buildStickerSvgDataUrl(effectiveId, options.style);
 }
 
 const ASCII_RAMP = ['@', '#', '%', '*', '+', ':', '.', ' '] as const;
-
 const MAX_STICKER_DATA_URL_LENGTH = 240_000;
-const MAX_IMAGE_CACHE_ENTRIES = 10;
+const MAX_IMAGE_CACHE_ENTRIES = 60;
 const imageCache = new Map<string, Promise<HTMLImageElement | null>>();
 
 /**
- * Loads and caches an HTMLImageElement from a data URL for synchronous Canvas drawing.
+ * Loads and caches an HTMLImageElement from a data URL (SVG or raster) for Canvas drawing.
  * Returns null in SSR or if decoding fails (evicting failed entries).
  */
 export function loadStickerImage(
@@ -82,7 +262,6 @@ export function floydSteinbergDither(
   for (let i = 0; i < width * height; i += 1) {
     const idx = i * 4;
     const alpha = rgba[idx + 3] / 255;
-    // Composite over white thermal background
     const r = rgba[idx] * alpha + 255 * (1 - alpha);
     const g = rgba[idx + 1] * alpha + 255 * (1 - alpha);
     const b = rgba[idx + 2] * alpha + 255 * (1 - alpha);
@@ -191,7 +370,7 @@ export function imageDataToAsciiGrid(
 
 /**
  * Resizes and trims transparent margins of an uploaded PNG/WebP/JPG sticker file
- * into a compact PNG Data URL suitable for thermal Canvas rendering & localStorage.
+ * into a compact Data URL suitable for thermal Canvas rendering & localStorage.
  */
 export async function prepareCustomStickerDataUrl(
   file: File,
@@ -225,7 +404,6 @@ export async function prepareCustomStickerDataUrl(
     }
     wCtx.drawImage(img, 0, 0, srcW, srcH);
 
-    // Auto-trim transparent borders (common in WhatsApp WebP stickers)
     const { data } = wCtx.getImageData(0, 0, srcW, srcH);
     let minX = srcW;
     let minY = srcH;
@@ -270,7 +448,6 @@ export async function prepareCustomStickerDataUrl(
         return lastDataUrl;
       }
 
-      // Fallback to compact opaque JPEG on white if full RGBA PNG is too large
       const jpgOut = document.createElement('canvas');
       jpgOut.width = outW;
       jpgOut.height = outH;
@@ -308,6 +485,8 @@ export interface DrawStickerOptions {
   lightColor: string;
   accentColor: string;
   fontStack: string;
+  customerState?: string | null;
+  seedIndex?: number;
   loadedImage?: HTMLImageElement | null;
 }
 
@@ -333,17 +512,76 @@ function traceRoundedBox(
   ctx.closePath();
 }
 
-function drawPresetSticker(
+function drawAsciiConvertedImage(
   ctx: CanvasRenderingContext2D,
-  options: DrawStickerOptions
+  img: HTMLImageElement,
+  options: DrawStickerOptions,
+  badgeFooter?: string
+): boolean {
+  if (typeof document === 'undefined') return false;
+  const iw = img.naturalWidth || img.width;
+  const ih = img.naturalHeight || img.height;
+  if (iw <= 0 || ih <= 0) return false;
+
+  const temp = document.createElement('canvas');
+  const sw = 28;
+  const sh = 24;
+  temp.width = sw;
+  temp.height = sh;
+  const tCtx = temp.getContext('2d');
+  if (!tCtx) return false;
+
+  tCtx.drawImage(img, 0, 0, sw, sh);
+  const imgData = tCtx.getImageData(0, 0, sw, sh);
+  const cols = 24;
+  const rows = badgeFooter ? 15 : 18;
+  const lines = imageDataToAsciiGrid(imgData.data, sw, sh, cols, rows, options.threshold);
+
+  const { x, y, boxSizePx, darkColor, lightColor, fontStack } = options;
+  ctx.save();
+  ctx.fillStyle = lightColor;
+  ctx.strokeStyle = darkColor;
+  ctx.lineWidth = 2.5;
+  traceRoundedBox(ctx, x + 2, y + 2, boxSizePx - 4, boxSizePx - 4, 18);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = darkColor;
+  const artHeight = badgeFooter ? boxSizePx - 42 : boxSizePx - 18;
+  const fontSize = Math.max(7, Math.floor(artHeight / (rows * 0.95)));
+  ctx.font = `700 ${fontSize}px "Courier New", monospace`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const cx = x + boxSizePx / 2;
+  const lineH = artHeight / Math.max(1, lines.length);
+  const startY = y + 9 + lineH / 2;
+  lines.forEach((line, idx) => {
+    ctx.fillText(line, cx, startY + idx * lineH, boxSizePx - 14);
+  });
+
+  if (badgeFooter) {
+    ctx.fillStyle = darkColor;
+    traceRoundedBox(ctx, x + 14, y + boxSizePx - 34, boxSizePx - 28, 22, 6);
+    ctx.fill();
+    ctx.fillStyle = lightColor;
+    ctx.font = `700 12.5px ${fontStack}`;
+    ctx.fillText(badgeFooter, cx, y + boxSizePx - 23, boxSizePx - 36);
+  }
+
+  ctx.restore();
+  return true;
+}
+
+function drawLabeledFallbackSticker(
+  ctx: CanvasRenderingContext2D,
+  options: DrawStickerOptions,
+  title: string,
+  badgeText: string
 ): void {
-  const { presetId, renderStyle, x, y, boxSizePx, darkColor, lightColor, accentColor, fontStack } =
-    options;
+  const { x, y, boxSizePx, darkColor, lightColor, fontStack } = options;
   const cx = x + boxSizePx / 2;
   const cy = y + boxSizePx / 2;
-  const pad = 10;
 
-  // WhatsApp-style bold sticker outline frame
   ctx.save();
   ctx.fillStyle = lightColor;
   ctx.strokeStyle = darkColor;
@@ -352,188 +590,24 @@ function drawPresetSticker(
   ctx.fill();
   ctx.stroke();
 
-  if (presetId === 'kaomoji-sparkle' || renderStyle === 'ascii') {
-    const asciiArtMap: Record<StickerPresetId, string[]> = {
-      'happy-box': [
-        '  +-------+  ',
-        ' /|  ^ ^  |\\ ',
-        '  | ( v ) |  ',
-        '  +-------+  ',
-        ' HAPPY ORDER ',
-      ],
-      namaste: [
-        '    /\\_/\\    ',
-        '   ( /|\\ )   ',
-        '  _// | \\\\_  ',
-        '    NAMASTE  ',
-        '  THANK YOU! ',
-      ],
-      'five-star': [
-        '  *  ***  *  ',
-        '  *********  ',
-        '   * 5/5 *   ',
-        '  *  ***  *  ',
-        '  TOP RATED  ',
-      ],
-      'thumbs-up': [
-        '     __      ',
-        '    (  )_    ',
-        '   _|  |_)   ',
-        '  |____|_)   ',
-        '  AWESOME!!  ',
-      ],
-      'thank-you-heart': [
-        '  .*** ***.  ',
-        ' ***** ***** ',
-        '  *********  ',
-        '   *******   ',
-        '  THANK YOU  ',
-      ],
-      'kaomoji-sparkle': [
-        '  * . * . *  ',
-        '(ﾉ◕ヮ◕)ﾉ*:･ﾟ✧',
-        '  [ PARCEL ] ',
-        '  THANK YOU! ',
-        '  * . * . *  ',
-      ],
-    };
-
-    const rows = asciiArtMap[presetId];
-    ctx.fillStyle = darkColor;
-    ctx.font = `700 ${Math.round(boxSizePx * 0.1)}px "Courier New", monospace`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    const lineH = (boxSizePx - pad * 2) / (rows.length + 0.5);
-    const startY = cy - ((rows.length - 1) * lineH) / 2;
-    rows.forEach((row, idx) => {
-      ctx.fillText(row, cx, startY + idx * lineH, boxSizePx - 16);
-    });
-    ctx.restore();
-    return;
-  }
-
-  // Vector monochrome/duotone WhatsApp-style sticker illustrations
-  const iconCy = cy - 14;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-
-  if (presetId === 'happy-box') {
-    const bw = boxSizePx * 0.48;
-    const bh = boxSizePx * 0.38;
-    ctx.fillStyle = accentColor;
-    ctx.strokeStyle = darkColor;
-    ctx.lineWidth = 3.2;
-    traceRoundedBox(ctx, cx - bw / 2, iconCy - bh / 2, bw, bh, 8);
-    ctx.fill();
-    ctx.stroke();
-
-    // Box tape & cute face
-    ctx.beginPath();
-    ctx.moveTo(cx - bw / 2, iconCy - bh * 0.18);
-    ctx.lineTo(cx + bw / 2, iconCy - bh * 0.18);
-    ctx.stroke();
-
-    ctx.fillStyle = darkColor;
-    ctx.beginPath();
-    ctx.arc(cx - 13, iconCy + 4, 3.2, 0, Math.PI * 2);
-    ctx.arc(cx + 13, iconCy + 4, 3.2, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.beginPath();
-    ctx.arc(cx, iconCy + 10, 9, 0.15 * Math.PI, 0.85 * Math.PI);
-    ctx.stroke();
-  } else if (presetId === 'namaste') {
-    ctx.fillStyle = accentColor;
-    ctx.strokeStyle = darkColor;
-    ctx.lineWidth = 3.2;
-    // Left & right folded palms
-    ctx.beginPath();
-    ctx.moveTo(cx, iconCy - 30);
-    ctx.quadraticCurveTo(cx - 22, iconCy - 2, cx - 14, iconCy + 24);
-    ctx.lineTo(cx, iconCy + 24);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.moveTo(cx, iconCy - 30);
-    ctx.quadraticCurveTo(cx + 22, iconCy - 2, cx + 14, iconCy + 24);
-    ctx.lineTo(cx, iconCy + 24);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-  } else if (presetId === 'five-star') {
-    ctx.fillStyle = accentColor;
-    ctx.strokeStyle = darkColor;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    for (let i = 0; i < 10; i += 1) {
-      const ang = (Math.PI / 5) * i - Math.PI / 2;
-      const r = i % 2 === 0 ? 34 : 15;
-      const px = cx + Math.cos(ang) * r;
-      const py = iconCy + Math.sin(ang) * r;
-      if (i === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    }
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-  } else if (presetId === 'thumbs-up') {
-    ctx.fillStyle = accentColor;
-    ctx.strokeStyle = darkColor;
-    ctx.lineWidth = 3.2;
-    traceRoundedBox(ctx, cx - 28, iconCy - 4, 15, 28, 3);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.moveTo(cx - 13, iconCy - 4);
-    ctx.lineTo(cx - 5, iconCy - 28);
-    ctx.quadraticCurveTo(cx + 5, iconCy - 30, cx + 4, iconCy - 12);
-    ctx.lineTo(cx + 24, iconCy - 12);
-    ctx.quadraticCurveTo(cx + 30, iconCy - 12, cx + 28, iconCy + 16);
-    ctx.quadraticCurveTo(cx + 26, iconCy + 24, cx + 16, iconCy + 24);
-    ctx.lineTo(cx - 13, iconCy + 24);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-  } else if (presetId === 'thank-you-heart') {
-    ctx.fillStyle = accentColor;
-    ctx.strokeStyle = darkColor;
-    ctx.lineWidth = 3.2;
-    ctx.beginPath();
-    ctx.moveTo(cx, iconCy + 26);
-    ctx.bezierCurveTo(cx - 42, iconCy - 2, cx - 26, iconCy - 36, cx, iconCy - 14);
-    ctx.bezierCurveTo(cx + 26, iconCy - 36, cx + 42, iconCy - 2, cx, iconCy + 26);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-  }
-
-  // Bold WhatsApp sticker caption pill at bottom
-  const captionMap: Record<StickerPresetId, string> = {
-    'happy-box': 'HAPPY ORDER!',
-    namaste: 'NAMASTE!',
-    'five-star': 'RATE 5★!',
-    'thumbs-up': 'SUPER BUY!',
-    'thank-you-heart': 'THANK YOU!',
-    'kaomoji-sparkle': 'THANK YOU!',
-  };
   ctx.fillStyle = darkColor;
-  traceRoundedBox(ctx, x + 16, y + boxSizePx - 36, boxSizePx - 32, 22, 6);
+  ctx.font = `700 14px ${fontStack}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(title, cx, cy - 16, boxSizePx - 24);
+
+  traceRoundedBox(ctx, x + 14, y + boxSizePx - 38, boxSizePx - 28, 24, 6);
   ctx.fill();
 
   ctx.fillStyle = lightColor;
-  ctx.font = `700 13px ${fontStack}`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(captionMap[presetId], cx, y + boxSizePx - 25, boxSizePx - 40);
+  ctx.font = `700 12.5px ${fontStack}`;
+  ctx.fillText(badgeText, cx, y + boxSizePx - 26, boxSizePx - 36);
   ctx.restore();
 }
 
 /**
- * Draws either a built-in WhatsApp-style monochrome sticker or a custom uploaded
- * PNG/WebP/JPG converted via Floyd-Steinberg dithering or ASCII mosaic onto Canvas.
+ * Draws either a Ministry of Culture Monument / Teddy Bear WhatsApp sticker
+ * (vector SVG or ASCII converted) or a custom uploaded PNG/WebP/JPG image.
  */
 export function drawStickerOnCanvas(
   ctx: CanvasRenderingContext2D,
@@ -541,90 +615,70 @@ export function drawStickerOnCanvas(
 ): void {
   if (options.mode === 'custom') {
     if (options.loadedImage && typeof document !== 'undefined') {
-      const { loadedImage, renderStyle, threshold, x, y, boxSizePx, darkColor, lightColor } =
-        options;
+      const { loadedImage, renderStyle, threshold, x, y, boxSizePx } = options;
       const iw = loadedImage.naturalWidth || loadedImage.width;
       const ih = loadedImage.naturalHeight || loadedImage.height;
       if (iw > 0 && ih > 0) {
-        const targetSample = renderStyle === 'ascii' ? 28 : 96;
-        const aspect = iw / ih;
-        const sw = aspect >= 1 ? targetSample : Math.max(8, Math.round(targetSample * aspect));
-        const sh = aspect >= 1 ? Math.max(8, Math.round(targetSample / aspect)) : targetSample;
+        if (renderStyle === 'ascii') {
+          if (drawAsciiConvertedImage(ctx, loadedImage, options)) {
+            return;
+          }
+        } else {
+          const targetSample = 96;
+          const aspect = iw / ih;
+          const sw = aspect >= 1 ? targetSample : Math.max(8, Math.round(targetSample * aspect));
+          const sh = aspect >= 1 ? Math.max(8, Math.round(targetSample / aspect)) : targetSample;
 
-        const temp = document.createElement('canvas');
-        temp.width = sw;
-        temp.height = sh;
-        const tCtx = temp.getContext('2d');
-        if (tCtx) {
-          tCtx.drawImage(loadedImage, 0, 0, sw, sh);
-          const imgData = tCtx.getImageData(0, 0, sw, sh);
+          const temp = document.createElement('canvas');
+          temp.width = sw;
+          temp.height = sh;
+          const tCtx = temp.getContext('2d');
+          if (tCtx) {
+            tCtx.drawImage(loadedImage, 0, 0, sw, sh);
+            const imgData = tCtx.getImageData(0, 0, sw, sh);
+            const dithered = floydSteinbergDither(imgData.data, sw, sh, threshold);
+            imgData.data.set(dithered);
+            tCtx.putImageData(imgData, 0, 0);
 
-          if (renderStyle === 'ascii') {
-            const cols = Math.min(26, Math.max(12, Math.round(sw * 0.9)));
-            const rows = Math.min(20, Math.max(10, Math.round(sh * 0.68)));
-            const lines = imageDataToAsciiGrid(imgData.data, sw, sh, cols, rows, threshold);
             ctx.save();
-            ctx.fillStyle = lightColor;
-            ctx.strokeStyle = darkColor;
-            ctx.lineWidth = 2;
-            traceRoundedBox(ctx, x + 2, y + 2, boxSizePx - 4, boxSizePx - 4, 14);
-            ctx.fill();
-            ctx.stroke();
-
-            ctx.fillStyle = darkColor;
-            const fontSize = Math.max(7, Math.floor((boxSizePx - 16) / (rows * 0.95)));
-            ctx.font = `700 ${fontSize}px "Courier New", monospace`;
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            const cx = x + boxSizePx / 2;
-            const lineH = (boxSizePx - 18) / Math.max(1, lines.length);
-            const startY = y + 9 + lineH / 2;
-            lines.forEach((line, idx) => {
-              ctx.fillText(line, cx, startY + idx * lineH, boxSizePx - 14);
-            });
+            const scale = Math.min((boxSizePx - 10) / sw, (boxSizePx - 10) / sh);
+            const dw = sw * scale;
+            const dh = sh * scale;
+            const dx = x + (boxSizePx - dw) / 2;
+            const dy = y + (boxSizePx - dh) / 2;
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(temp, dx, dy, dw, dh);
             ctx.restore();
             return;
           }
-
-          const dithered = floydSteinbergDither(imgData.data, sw, sh, threshold);
-          imgData.data.set(dithered);
-          tCtx.putImageData(imgData, 0, 0);
-
-          ctx.save();
-          const scale = Math.min((boxSizePx - 10) / sw, (boxSizePx - 10) / sh);
-          const dw = sw * scale;
-          const dh = sh * scale;
-          const dx = x + (boxSizePx - dw) / 2;
-          const dy = y + (boxSizePx - dh) / 2;
-          ctx.imageSmoothingEnabled = false;
-          ctx.drawImage(temp, dx, dy, dw, dh);
-          ctx.restore();
-          return;
         }
       }
     }
 
-    // Empty/placeholder frame when custom mode is active without an uploaded image
-    ctx.save();
-    ctx.fillStyle = options.lightColor;
-    ctx.strokeStyle = options.darkColor;
-    ctx.lineWidth = 2;
-    traceRoundedBox(ctx, options.x + 2, options.y + 2, options.boxSizePx - 4, options.boxSizePx - 4, 14);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = options.darkColor;
-    ctx.font = `700 13px ${options.fontStack}`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(
-      'UPLOAD IMAGE',
-      options.x + options.boxSizePx / 2,
-      options.y + options.boxSizePx / 2,
-      options.boxSizePx - 16
-    );
-    ctx.restore();
+    drawLabeledFallbackSticker(ctx, options, 'CUSTOM STICKER', 'UPLOAD IMAGE');
     return;
   }
 
-  drawPresetSticker(ctx, options);
+  const effectiveId = resolveStickerPresetForLabel({
+    mode: options.mode,
+    presetId: options.presetId,
+    state: options.customerState,
+    seedIndex: options.seedIndex,
+  });
+  const catalogItem = getStickerCatalogItem(effectiveId);
+
+  if (options.loadedImage) {
+    if (options.renderStyle === 'ascii') {
+      if (drawAsciiConvertedImage(ctx, options.loadedImage, options, catalogItem.badgeText)) {
+        return;
+      }
+    } else {
+      ctx.save();
+      ctx.drawImage(options.loadedImage, options.x, options.y, options.boxSizePx, options.boxSizePx);
+      ctx.restore();
+      return;
+    }
+  }
+
+  drawLabeledFallbackSticker(ctx, options, catalogItem.title, catalogItem.badgeText);
 }

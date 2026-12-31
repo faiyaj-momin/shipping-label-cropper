@@ -593,9 +593,11 @@ describe('LabelCropperWorkspace', () => {
     fireEvent.click(screen.getByRole('radio', { name: /a4 4-up/i }));
     expect(screen.getByRole('button', { name: /download a4 4-up pdf/i })).toBeInTheDocument();
 
-    // 2. Enable Sticker + switch to ASCII Art & Kaomoji preset
+    // 2. Enable Sticker + switch to Pick Sticker -> Teddy Bears tab -> ASCII Art
     fireEvent.click(screen.getByRole('switch', { name: /enable footer sticker/i }));
-    fireEvent.click(screen.getByRole('button', { name: /ascii kaomoji/i }));
+    fireEvent.click(screen.getByRole('button', { name: /pick sticker/i }));
+    fireEvent.click(screen.getByRole('button', { name: /teddy bears/i }));
+    fireEvent.click(screen.getByRole('button', { name: /heart teddy/i }));
     fireEvent.change(screen.getByLabelText(/sticker render style/i), {
       target: { value: 'ascii' },
     });

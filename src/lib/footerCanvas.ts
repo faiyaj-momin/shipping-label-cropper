@@ -1,6 +1,10 @@
 import { drawQrCodeOnCanvas, normalizeQrTarget } from '@/lib/qrGenerator';
 import { formatRatingMessage } from '@/lib/stateLanguage';
-import { drawStickerOnCanvas, loadStickerImage } from '@/lib/stickerEngine';
+import {
+  drawStickerOnCanvas,
+  getStickerDataUrlForRender,
+  loadStickerImage,
+} from '@/lib/stickerEngine';
 import type {
   FooterFontSize,
   FooterStyle,
@@ -23,6 +27,8 @@ export interface FooterStickerOptions {
   renderStyle: StickerRenderStyle;
   threshold: number;
   side: StickerSide;
+  customerState?: string | null;
+  seedIndex?: number;
   loadedImage?: HTMLImageElement | null;
 }
 
@@ -700,8 +706,10 @@ export function drawFooterOnCanvas(
       boxSizePx: SLOT_SIZE,
       darkColor: palette.shopName,
       lightColor: palette.background,
-      accentColor: options.style === 'color' ? '#F3E5CE' : '#FFFFFF',
+      accentColor: options.style === 'color' ? '#F3E5CE' : '#E5E7EB',
       fontStack,
+      customerState: options.sticker.customerState,
+      seedIndex: options.sticker.seedIndex,
       loadedImage: options.sticker.loadedImage,
     });
   }
@@ -846,13 +854,21 @@ export async function renderFooterCanvasPng(
   options: FooterRenderOptions
 ): Promise<{ pngBytes: Uint8Array; widthPx: number; heightPx: number }> {
   let effectiveOptions = options;
-  if (
-    options.sticker?.enabled &&
-    options.sticker.mode === 'custom' &&
-    options.sticker.customDataUrl &&
-    !options.sticker.loadedImage
-  ) {
-    const loadedImage = await loadStickerImage(options.sticker.customDataUrl);
+  if (options.sticker?.enabled && !options.sticker.loadedImage) {
+    const palette = PALETTES[options.style];
+    const dataUrl = getStickerDataUrlForRender({
+      mode: options.sticker.mode,
+      presetId: options.sticker.presetId,
+      customDataUrl: options.sticker.customDataUrl,
+      state: options.sticker.customerState,
+      seedIndex: options.sticker.seedIndex,
+      style: {
+        darkColor: palette.shopName,
+        lightColor: palette.background,
+        accentColor: options.style === 'color' ? '#F3E5CE' : '#E5E7EB',
+      },
+    });
+    const loadedImage = await loadStickerImage(dataUrl);
     effectiveOptions = {
       ...options,
       sticker: {
