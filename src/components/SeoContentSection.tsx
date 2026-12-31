@@ -107,10 +107,10 @@ export function SeoContentSection({
               key={step.title}
               className="flex flex-col rounded-xl border border-slate-200 bg-slate-50/70 p-4"
             >
-              <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-slate-900 text-xs font-bold text-white">
+              <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-brand-navy text-xs font-bold text-white">
                 {index + 1}
               </span>
-              <h3 className="mt-3 text-sm font-bold text-slate-900">{step.title}</h3>
+              <h3 className="mt-3 text-sm font-bold text-brand-navy">{step.title}</h3>
               <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
                 {step.description}
               </p>
@@ -139,7 +139,7 @@ export function SeoContentSection({
               >
                 <div className="flex items-start gap-3">
                   <CheckCircle2
-                    className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700"
+                    className="mt-0.5 h-5 w-5 shrink-0 text-brand-teal-dark"
                     aria-hidden="true"
                   />
                   <div>
@@ -162,19 +162,19 @@ export function SeoContentSection({
           className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8"
         >
           <div className="flex items-start gap-3">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-900">
-              <Globe className="h-5 w-5" aria-hidden="true" />
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-teal-soft text-brand-navy">
+              <Globe className="h-5 w-5 text-brand-teal-dark" aria-hidden="true" />
             </span>
             <div className="max-w-3xl">
               <h2
                 id="seo-languages-heading"
-                className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl"
+                className="text-xl font-bold tracking-tight text-brand-navy sm:text-2xl"
               >
                 {languagesHeading}
               </h2>
               <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
-                When Auto Language Mode is enabled, LabelCropper detects each buyer&apos;s
-                delivery state from the shipping address or ISO <code className="rounded bg-slate-100 px-1 py-0.5 text-xs font-semibold text-slate-800">IN-XX</code>{' '}
+                When Auto Language Mode is enabled, CropLabel detects each buyer&apos;s
+                delivery state from the shipping address or ISO <code className="rounded bg-slate-100 px-1 py-0.5 text-xs font-semibold text-brand-navy">IN-XX</code>{' '}
                 code and prints a localized thank-you and 5-star review card using matching Noto
                 Sans regional fonts.
               </p>
@@ -246,10 +246,10 @@ export function SeoContentSection({
               <Link
                 key={link.href}
                 href={link.href}
-                className="group flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xs transition-colors hover:border-slate-400"
+                className="group flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xs transition-colors hover:border-brand-teal"
               >
                 <div className="min-w-0">
-                  <span className="block text-sm font-bold text-slate-900 group-hover:underline">
+                  <span className="block text-sm font-bold text-brand-navy group-hover:underline">
                     {link.label}
                   </span>
                   <span className="mt-0.5 block text-xs text-slate-600">
@@ -257,7 +257,7 @@ export function SeoContentSection({
                   </span>
                 </div>
                 <ArrowRight
-                  className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-slate-900"
+                  className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-brand-teal-dark"
                   aria-hidden="true"
                 />
               </Link>

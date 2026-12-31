@@ -128,8 +128,8 @@ export function Dropzone({
           'group rounded-xl border-2 border-dashed transition-colors cursor-pointer select-none',
           disabled ? 'opacity-60 cursor-not-allowed' : '',
           isDragging
-            ? 'border-slate-900 bg-slate-100'
-            : 'border-slate-300 bg-white hover:border-slate-500 hover:bg-slate-50/70',
+            ? 'border-brand-teal bg-brand-teal-soft/70'
+            : 'border-slate-300 bg-white hover:border-brand-teal hover:bg-brand-teal-soft/30',
           hasFiles ? 'px-4 py-3.5' : 'px-6 py-10 text-center',
         ]
           .filter(Boolean)
@@ -151,11 +151,11 @@ export function Dropzone({
         {hasFiles ? (
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-white">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-navy text-white">
                 <FileText className="h-4 w-4" aria-hidden="true" />
               </div>
               <div className="min-w-0">
-                <p className="text-sm font-semibold text-slate-900">
+                <p className="text-sm font-semibold text-brand-navy">
                   {fileCount} PDF {fileCount === 1 ? 'file' : 'files'} loaded
                 </p>
                 <p className="text-xs text-slate-500">
@@ -163,28 +163,28 @@ export function Dropzone({
                 </p>
               </div>
             </div>
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 shadow-xs group-hover:border-slate-400">
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-brand-teal/40 bg-brand-teal-soft/70 px-3 py-1.5 text-xs font-semibold text-brand-navy shadow-xs group-hover:border-brand-teal">
+              <Plus className="h-3.5 w-3.5 text-brand-teal-dark" aria-hidden="true" />
               Add PDFs
             </span>
           </div>
         ) : (
           <div className="flex flex-col items-center">
-            <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-slate-900 text-white shadow-xs">
-              <Upload className="h-5 w-5" aria-hidden="true" />
+            <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-brand-navy text-white shadow-xs ring-4 ring-brand-teal/15">
+              <Upload className="h-5 w-5 text-[#4CE5E5]" aria-hidden="true" />
             </div>
-            <h2 className="text-base font-semibold text-slate-900">
+            <h2 className="text-base font-semibold text-brand-navy">
               Drop {platformLabel} label PDFs here
             </h2>
             <p className="mt-1 max-w-md text-sm text-slate-600">
               Upload one or multiple A4 shipping label PDFs. Barcodes stay sharp vector paths
               on 4×6&quot; thermal sheets (288 × 432 pt).
             </p>
-            <div className="mt-4 inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-xs transition-colors group-hover:bg-slate-800">
+            <div className="mt-4 inline-flex items-center gap-2 rounded-lg bg-brand-navy px-4 py-2 text-sm font-semibold text-white shadow-xs transition-colors group-hover:bg-brand-navy-hover">
               <FileText className="h-4 w-4" aria-hidden="true" />
               Choose PDF Files
             </div>
-            <p className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700">
+            <p className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-brand-teal-dark">
               <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
               100% private — PDFs are cropped locally in your browser and never uploaded.
             </p>

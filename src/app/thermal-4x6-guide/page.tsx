@@ -65,7 +65,7 @@ const GUIDE_STEPS = [
   {
     title: 'Print at Actual Size / 100% Scale',
     description:
-      'Disable Fit to Printable Area or Shrink Oversized Pages. LabelCropper already leaves safe outer margins (6 pt) around the label and 22 pt bottom stamp strip.',
+      'Disable Fit to Printable Area or Shrink Oversized Pages. CropLabel already leaves safe outer margins (6 pt) around the label and 22 pt bottom stamp strip.',
   },
   {
     title: 'Dial In Darkness & Print Speed',
@@ -103,11 +103,11 @@ export default function Thermal4x6GuidePage() {
       {/* Hero / Intro */}
       <section className="border-b border-slate-200 bg-white">
         <div className="mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-          <p className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
-            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+          <p className="inline-flex items-center gap-1.5 rounded-full border border-brand-teal/35 bg-brand-teal-soft px-2.5 py-0.5 text-[11px] font-semibold text-brand-navy">
+            <ShieldCheck className="h-3.5 w-3.5 text-brand-teal-dark" aria-hidden="true" />
             Seller Operations Handbook
           </p>
-          <h1 className="mt-3 max-w-3xl text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
+          <h1 className="mt-3 max-w-3xl text-3xl font-bold tracking-tight text-brand-navy sm:text-4xl">
             4×6 Thermal Printer Setup &amp; Packing Workflow Guide
           </h1>
           <p className="mt-3 max-w-3xl text-sm leading-relaxed text-slate-600 sm:text-base">
@@ -119,14 +119,14 @@ export default function Thermal4x6GuidePage() {
           <div className="mt-6 flex flex-wrap items-center gap-3">
             <Link
               href="/meesho-label-cropper"
-              className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-slate-800"
+              className="inline-flex items-center gap-2 rounded-xl bg-brand-navy px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-brand-navy-hover"
             >
               Open Meesho Cropper
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
             <Link
               href="/flipkart-label-cropper"
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 shadow-xs transition-colors hover:bg-slate-50"
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-brand-navy shadow-xs transition-colors hover:border-brand-teal hover:bg-brand-teal-soft/50"
             >
               Open Flipkart Cropper
             </Link>
@@ -253,9 +253,9 @@ export default function Thermal4x6GuidePage() {
 
       {/* Troubleshooting Strip */}
       <section className="mx-auto w-full max-w-7xl px-4 pt-6 sm:px-6 lg:px-8">
-        <div className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-slate-200 bg-slate-900 p-6 text-white sm:flex-row sm:items-center sm:p-7">
+        <div className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-[#16235E] bg-brand-navy p-6 text-white sm:flex-row sm:items-center sm:p-7">
           <div className="flex items-start gap-3">
-            <Printer className="mt-0.5 h-6 w-6 shrink-0 text-slate-200" aria-hidden="true" />
+            <Printer className="mt-0.5 h-6 w-6 shrink-0 text-brand-teal" aria-hidden="true" />
             <div>
               <h2 className="text-lg font-bold">Ready to test on your next dispatch batch?</h2>
               <p className="mt-1 text-xs leading-relaxed text-slate-300 sm:text-sm">
@@ -266,7 +266,7 @@ export default function Thermal4x6GuidePage() {
           </div>
           <Link
             href="/"
-            className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 transition-colors hover:bg-slate-100"
+            className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-brand-teal px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-teal-dark"
           >
             Start Cropping Free
             <ArrowRight className="h-4 w-4" aria-hidden="true" />

@@ -80,7 +80,7 @@ const HOME_FAQS = [
   {
     question: 'Can I upload Meesho and Flipkart PDFs at the same time?',
     answer:
-      'Yes. You can drop multiple PDFs from both marketplaces in one batch. LabelCropper inspects each page individually to apply the right crop bounds and combine them into one sorted 4×6 thermal PDF.',
+      'Yes. You can drop multiple PDFs from both marketplaces in one batch. CropLabel inspects each page individually to apply the right crop bounds and combine them into one sorted 4×6 thermal PDF.',
   },
   {
     question: 'Why does Multi-SKU sorting help packing speed?',
@@ -105,7 +105,7 @@ export default function HomePage() {
         highlights={HOME_HIGHLIGHTS}
         faqs={HOME_FAQS}
         softwareAppJsonLd={{
-          name: 'LabelCropper — Meesho & Flipkart 4×6 Thermal Label Cropper',
+          name: 'CropLabel — Meesho & Flipkart 4×6 Thermal Label Cropper',
           description: PAGE_DESCRIPTION,
           path: '/',
           featureList: HOME_FEATURES,

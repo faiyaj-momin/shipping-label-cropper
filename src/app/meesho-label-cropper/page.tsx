@@ -78,7 +78,7 @@ const MEESHO_FAQS = [
   {
     question: 'Which Meesho courier formats are supported?',
     answer:
-      'LabelCropper dynamically reads PDF text anchors and recognizes Valmo, Shadowfax, Delhivery, Xpress Bees, Ecom Express, Blue Dart, and DTDC labels without breaking when layout heights vary slightly.',
+      'CropLabel dynamically reads PDF text anchors and recognizes Valmo, Shadowfax, Delhivery, Xpress Bees, Ecom Express, Blue Dart, and DTDC labels without breaking when layout heights vary slightly.',
   },
   {
     question: 'How does Meesho customer state detection work for regional footers?',

@@ -674,11 +674,11 @@ export function LabelCropperWorkspace({
       {/* Workspace Header Strip */}
       <header className="flex flex-wrap items-end justify-between gap-4 border-b border-slate-200 pb-4">
         <div>
-          <p className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
-            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+          <p className="inline-flex items-center gap-1.5 rounded-full border border-brand-teal/35 bg-brand-teal-soft px-2.5 py-0.5 text-[11px] font-semibold text-brand-navy">
+            <ShieldCheck className="h-3.5 w-3.5 text-brand-teal-dark" aria-hidden="true" />
             100% Client-Side · Vector Sharp Barcodes
           </p>
-          <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+          <h1 className="mt-2 text-2xl font-bold tracking-tight text-brand-navy sm:text-3xl">
             {defaultPlatformHint === 'meesho'
               ? 'Meesho Thermal Label Cropper'
               : defaultPlatformHint === 'flipkart'
@@ -696,7 +696,7 @@ export function LabelCropperWorkspace({
             type="button"
             onClick={() => void handleDownload()}
             disabled={isBusy}
-            className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex items-center gap-2 rounded-xl bg-brand-navy px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-brand-navy-hover disabled:cursor-not-allowed disabled:opacity-60"
           >
             {isExporting ? (
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -713,7 +713,7 @@ export function LabelCropperWorkspace({
             type="button"
             onClick={() => void handlePrint()}
             disabled={isBusy}
-            className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 shadow-xs transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-brand-navy shadow-xs transition-colors hover:border-brand-teal hover:bg-brand-teal-soft/50 disabled:cursor-not-allowed disabled:opacity-60"
           >
             <Printer className="h-4 w-4" aria-hidden="true" />
             <span>Print Labels</span>
@@ -751,8 +751,8 @@ export function LabelCropperWorkspace({
           />
 
           {isParsing && (
-            <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700 shadow-xs">
-              <Loader2 className="h-4 w-4 animate-spin text-slate-900" aria-hidden="true" />
+            <div className="flex items-center gap-2 rounded-xl border border-brand-teal/35 bg-brand-teal-soft/60 px-4 py-3 text-sm font-medium text-brand-navy shadow-xs">
+              <Loader2 className="h-4 w-4 animate-spin text-brand-teal-dark" aria-hidden="true" />
               Reading shipping labels locally in your browser…
             </div>
           )}

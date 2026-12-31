@@ -1,19 +1,40 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import Link from 'next/link';
 import { ShieldCheck } from 'lucide-react';
 import { SiteHeader } from '@/components/SiteHeader';
-import { SITE_NAME, SITE_URL } from '@/lib/seo';
+import { OG_IMAGE_PATH, SITE_NAME, SITE_TAGLINE, SITE_URL } from '@/lib/seo';
 import './globals.css';
+
+export const viewport: Viewport = {
+  themeColor: '#0A1445',
+};
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   applicationName: SITE_NAME,
+  manifest: '/manifest.webmanifest',
   title: {
-    default: 'Meesho & Flipkart 4×6 Thermal Label Cropper',
+    default: `${SITE_NAME} — Meesho & Flipkart 4×6 Thermal Label Cropper`,
     template: `%s | ${SITE_NAME}`,
   },
   description:
-    'Free, 100% client-side tool to crop Meesho and Flipkart A4 shipping labels into vector-sharp 4×6 inch thermal PDFs with Multi-SKU sorting and regional language rating footers.',
+    'Crop. Customise. Ship. Free 100% client-side tool to crop Meesho and Flipkart A4 shipping labels into vector-sharp 4×6 thermal PDFs with Multi-SKU sorting and regional rating footers.',
+  openGraph: {
+    type: 'website',
+    siteName: SITE_NAME,
+    images: [
+      {
+        url: OG_IMAGE_PATH,
+        width: 1200,
+        height: 630,
+        alt: `${SITE_NAME} — ${SITE_TAGLINE}`,
+      },
+    ],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    images: [OG_IMAGE_PATH],
+  },
 };
 
 export default function RootLayout({
@@ -23,41 +44,49 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className="flex min-h-screen flex-col bg-slate-50 text-slate-900 antialiased">
+      <body className="flex min-h-screen flex-col bg-brand-surface text-brand-navy antialiased">
         <SiteHeader />
         <main className="flex-1">{children}</main>
-        <footer className="mt-8 border-t border-slate-200 bg-white">
-          <div className="mx-auto flex w-full max-w-7xl flex-col items-start justify-between gap-4 px-4 py-6 text-xs text-slate-600 sm:flex-row sm:items-center sm:px-6 lg:px-8">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-800">
-                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                100% Client-Side • Zero PDF Uploads
-              </span>
-              <span className="text-slate-300" aria-hidden="true">
-                |
-              </span>
-              <span>All shipping labels stay inside your browser memory.</span>
+        <footer className="mt-8 border-t border-[#16235E] bg-brand-navy text-white">
+          <div className="mx-auto flex w-full max-w-7xl flex-col items-start justify-between gap-6 px-4 py-8 text-xs sm:flex-row sm:items-center sm:px-6 lg:px-8">
+            <div className="flex flex-col items-start gap-2.5">
+              <Link href="/" className="inline-flex items-center transition-opacity hover:opacity-90">
+                <img
+                  src="/brand/croplabel-logo-tagline-dark.png"
+                  alt="CropLabel — Crop. Customise. Ship."
+                  width={216}
+                  height={56}
+                  className="h-11 w-auto"
+                />
+              </Link>
+              <div className="flex flex-wrap items-center gap-2 text-slate-300">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-brand-teal/40 bg-brand-teal/15 px-2.5 py-0.5 font-semibold text-[#7DF0F0]">
+                  <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                  100% Client-Side • Zero PDF Uploads
+                </span>
+                <span>All shipping labels stay inside your browser memory.</span>
+              </div>
             </div>
 
-            <nav aria-label="Footer navigation" className="flex flex-wrap items-center gap-4">
-              <Link href="/" className="font-medium hover:text-slate-900">
+            <nav aria-label="Footer navigation" className="flex flex-wrap items-center gap-5 text-slate-200">
+              <Link href="/" className="font-medium transition-colors hover:text-[#5CE8E8]">
                 Home
               </Link>
               <Link
                 href="/meesho-label-cropper"
-                className="font-medium hover:text-slate-900"
+                className="font-medium transition-colors hover:text-[#5CE8E8]"
               >
                 Meesho Cropper
               </Link>
               <Link
                 href="/flipkart-label-cropper"
-                className="font-medium hover:text-slate-900"
+                className="font-medium transition-colors hover:text-[#5CE8E8]"
               >
                 Flipkart Cropper
               </Link>
               <Link
                 href="/thermal-4x6-guide"
-                className="font-medium hover:text-slate-900"
+                className="font-medium transition-colors hover:text-[#5CE8E8]"
               >
                 4×6 Guide
               </Link>
