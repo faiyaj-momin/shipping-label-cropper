@@ -545,7 +545,7 @@ export function LabelCropperWorkspace({
     anchor.remove();
 
     setTimeout(() => {
-      URL.revokeObjectURL(blobUrl);
+      URL.revokeObjectURL?.(blobUrl);
     }, 1500);
   };
 
@@ -619,14 +619,14 @@ export function LabelCropperWorkspace({
           } finally {
             setTimeout(() => {
               iframe.remove();
-              URL.revokeObjectURL(blobUrl);
+              URL.revokeObjectURL?.(blobUrl);
             }, 60000);
           }
         };
         document.body.appendChild(iframe);
       } else {
         setTimeout(() => {
-          URL.revokeObjectURL(blobUrl);
+          URL.revokeObjectURL?.(blobUrl);
         }, 60000);
       }
     } catch (error) {
