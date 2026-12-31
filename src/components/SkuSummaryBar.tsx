@@ -130,8 +130,8 @@ export function SkuSummaryBar({
                 className={[
                   'rounded-full px-2.5 py-0.5 text-[11px] font-semibold border transition-colors',
                   courierFilter === 'all'
-                    ? 'border-slate-900 bg-slate-900 text-white'
-                    : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300',
+                    ? 'border-brand-navy bg-brand-navy text-white'
+                    : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-brand-teal',
                 ].join(' ')}
               >
                 All
@@ -147,8 +147,8 @@ export function SkuSummaryBar({
                     className={[
                       'rounded-full px-2.5 py-0.5 text-[11px] font-semibold border transition-colors',
                       active
-                        ? 'border-slate-900 bg-slate-900 text-white'
-                        : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300',
+                        ? 'border-brand-navy bg-brand-navy text-white'
+                        : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-brand-teal',
                     ].join(' ')}
                   >
                     {c.name} ({c.count})
@@ -182,8 +182,8 @@ export function SkuSummaryBar({
                     className={[
                       'rounded-full px-2.5 py-0.5 text-[11px] font-semibold border transition-colors',
                       active
-                        ? 'border-slate-900 bg-slate-900 text-white'
-                        : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300',
+                        ? 'border-brand-navy bg-brand-navy text-white'
+                        : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-brand-teal',
                     ].join(' ')}
                   >
                     {label}

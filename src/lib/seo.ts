@@ -1,10 +1,12 @@
 import type { Metadata } from 'next';
 
 export const SITE_URL = (
-  process.env.NEXT_PUBLIC_SITE_URL || 'https://labelcropper.in'
+  process.env.NEXT_PUBLIC_SITE_URL || 'https://croplabel.vercel.app'
 ).replace(/\/+$/, '');
 
-export const SITE_NAME = 'LabelCropper';
+export const SITE_NAME = 'CropLabel';
+export const SITE_TAGLINE = 'Crop. Customise. Ship.';
+export const OG_IMAGE_PATH = '/brand/og-banner-dark.png';
 
 export interface PageMetadataInput {
   title: string;
@@ -45,6 +47,7 @@ export function buildPageMetadata({
   keywords,
 }: PageMetadataInput): Metadata {
   const url = buildCanonicalUrl(path);
+  const ogImageUrl = `${SITE_URL}${OG_IMAGE_PATH}`;
 
   return {
     title,
@@ -59,11 +62,20 @@ export function buildPageMetadata({
       title,
       description,
       siteName: SITE_NAME,
+      images: [
+        {
+          url: ogImageUrl,
+          width: 1200,
+          height: 630,
+          alt: `${SITE_NAME} — ${SITE_TAGLINE}`,
+        },
+      ],
     },
     twitter: {
       card: 'summary_large_image',
       title,
       description,
+      images: [ogImageUrl],
     },
   };
 }

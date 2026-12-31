@@ -131,12 +131,12 @@ export function SettingsPanel({
     >
       <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3.5">
         <div className="flex items-center gap-2">
-          <SlidersHorizontal className="h-4 w-4 text-slate-700" aria-hidden="true" />
-          <h2 className="text-sm font-bold tracking-tight text-slate-900">
+          <SlidersHorizontal className="h-4 w-4 text-brand-teal-dark" aria-hidden="true" />
+          <h2 className="text-sm font-bold tracking-tight text-brand-navy">
             Crop &amp; Footer Settings
           </h2>
         </div>
-        <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+        <span className="rounded-md border border-brand-teal/30 bg-brand-teal-soft px-2 py-0.5 text-[11px] font-semibold text-brand-navy">
           {paperBadgeLabel}
         </span>
       </div>
@@ -153,10 +153,10 @@ export function SettingsPanel({
               <label
                 key={option.value}
                 className={[
-                  'flex cursor-pointer flex-col items-center rounded-lg border px-2 py-2 text-center transition-colors focus-within:ring-2 focus-within:ring-slate-900/30',
+                  'flex cursor-pointer flex-col items-center rounded-lg border px-2 py-2 text-center transition-colors focus-within:ring-2 focus-within:ring-brand-teal/40',
                   selected
-                    ? 'border-slate-900 bg-slate-900 text-white'
-                    : 'border-slate-200 bg-slate-50/70 text-slate-800 hover:border-slate-300',
+                    ? 'border-brand-navy bg-brand-navy text-white'
+                    : 'border-slate-200 bg-slate-50/70 text-slate-800 hover:border-brand-teal/60',
                 ].join(' ')}
               >
                 <input
@@ -212,10 +212,10 @@ export function SettingsPanel({
               <label
                 key={option.value}
                 className={[
-                  'flex cursor-pointer items-start gap-2.5 rounded-xl border px-3 py-2.5 transition-colors focus-within:ring-2 focus-within:ring-slate-900/30',
+                  'flex cursor-pointer items-start gap-2.5 rounded-xl border px-3 py-2.5 transition-colors focus-within:ring-2 focus-within:ring-brand-teal/40',
                   selected
-                    ? 'border-slate-900 bg-slate-900 text-white'
-                    : 'border-slate-200 bg-slate-50/70 text-slate-800 hover:border-slate-300',
+                    ? 'border-brand-navy bg-brand-navy text-white'
+                    : 'border-slate-200 bg-slate-50/70 text-slate-800 hover:border-brand-teal/60',
                 ].join(' ')}
               >
                 <input
@@ -266,7 +266,7 @@ export function SettingsPanel({
           id="sort-mode-select"
           value={settings.sortMode}
           onChange={(event) => onUpdateSetting('sortMode', event.target.value as SortMode)}
-          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-brand-navy focus:border-brand-teal focus:outline-none focus:ring-2 focus:ring-brand-teal/20"
         >
           <option value="sku-asc">Multi-SKU First + SKU A → Z</option>
           <option value="sku-desc">Multi-SKU First + SKU Z → A</option>
@@ -297,7 +297,7 @@ export function SettingsPanel({
               }
               className="peer sr-only"
             />
-            <span className="h-5 w-9 rounded-full bg-slate-300 transition-colors peer-checked:bg-slate-900 peer-focus-visible:ring-2 peer-focus-visible:ring-slate-900/30" />
+            <span className="h-5 w-9 rounded-full bg-slate-300 transition-colors peer-checked:bg-brand-teal peer-focus-visible:ring-2 peer-focus-visible:ring-brand-teal/40" />
             <span className="pointer-events-none absolute left-0.5 h-4 w-4 rounded-full bg-white shadow-xs transition-transform peer-checked:translate-x-4" />
           </span>
         </label>
@@ -322,7 +322,7 @@ export function SettingsPanel({
               }
               className="peer sr-only"
             />
-            <span className="h-5 w-9 rounded-full bg-slate-300 transition-colors peer-checked:bg-slate-900 peer-focus-visible:ring-2 peer-focus-visible:ring-slate-900/30" />
+            <span className="h-5 w-9 rounded-full bg-slate-300 transition-colors peer-checked:bg-brand-teal peer-focus-visible:ring-2 peer-focus-visible:ring-brand-teal/40" />
             <span className="pointer-events-none absolute left-0.5 h-4 w-4 rounded-full bg-white shadow-xs transition-transform peer-checked:translate-x-4" />
           </span>
         </label>
@@ -347,7 +347,7 @@ export function SettingsPanel({
               }
               className="peer sr-only"
             />
-            <span className="h-5 w-9 rounded-full bg-slate-300 transition-colors peer-checked:bg-slate-900 peer-focus-visible:ring-2 peer-focus-visible:ring-slate-900/30" />
+            <span className="h-5 w-9 rounded-full bg-slate-300 transition-colors peer-checked:bg-brand-teal peer-focus-visible:ring-2 peer-focus-visible:ring-brand-teal/40" />
             <span className="pointer-events-none absolute left-0.5 h-4 w-4 rounded-full bg-white shadow-xs transition-transform peer-checked:translate-x-4" />
           </span>
         </label>
@@ -361,7 +361,7 @@ export function SettingsPanel({
               Shop Name &amp; Rating Footer
             </span>
             <span className="block text-[11px] text-slate-500">
-              Localized thank-you, sticker &amp; QR studio
+              Localized 5-star thank-you footer in 12 languages
             </span>
           </span>
           <span className="relative inline-flex shrink-0 items-center">
@@ -375,7 +375,7 @@ export function SettingsPanel({
               }
               className="peer sr-only"
             />
-            <span className="h-5 w-9 rounded-full bg-slate-300 transition-colors peer-checked:bg-slate-900 peer-focus-visible:ring-2 peer-focus-visible:ring-slate-900/30" />
+            <span className="h-5 w-9 rounded-full bg-slate-300 transition-colors peer-checked:bg-brand-teal peer-focus-visible:ring-2 peer-focus-visible:ring-brand-teal/40" />
             <span className="pointer-events-none absolute left-0.5 h-4 w-4 rounded-full bg-white shadow-xs transition-transform peer-checked:translate-x-4" />
           </span>
         </label>
@@ -407,7 +407,7 @@ export function SettingsPanel({
                   'w-full rounded-lg border px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2',
                   shopNameError
                     ? 'border-red-500 bg-red-50/40 focus:border-red-600 focus:ring-red-200'
-                    : 'border-slate-300 bg-white focus:border-slate-900 focus:ring-slate-900/10',
+                    : 'border-slate-300 bg-white focus:border-brand-teal focus:ring-brand-teal/20',
                 ].join(' ')}
               />
               {shopNameError && (
@@ -434,10 +434,10 @@ export function SettingsPanel({
                     <label
                       key={option.value}
                       className={[
-                        'flex cursor-pointer flex-col rounded-lg border px-2.5 py-2 transition-colors focus-within:ring-2 focus-within:ring-slate-900/30',
+                        'flex cursor-pointer flex-col rounded-lg border px-2.5 py-2 transition-colors focus-within:ring-2 focus-within:ring-brand-teal/40',
                         selected
-                          ? 'border-slate-900 bg-slate-900 text-white'
-                          : 'border-slate-200 bg-slate-50/70 text-slate-800 hover:border-slate-300',
+                          ? 'border-brand-navy bg-brand-navy text-white'
+                          : 'border-slate-200 bg-slate-50/70 text-slate-800 hover:border-brand-teal/60',
                       ].join(' ')}
                     >
                       <input
@@ -477,10 +477,10 @@ export function SettingsPanel({
                     <label
                       key={option.value}
                       className={[
-                        'flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs transition-colors focus-within:ring-2 focus-within:ring-slate-900/30',
+                        'flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs transition-colors focus-within:ring-2 focus-within:ring-brand-teal/40',
                         selected
-                          ? 'border-slate-900 bg-slate-900 font-bold text-white'
-                          : 'border-slate-200 bg-slate-50/70 font-semibold text-slate-800 hover:border-slate-300',
+                          ? 'border-brand-navy bg-brand-navy font-bold text-white'
+                          : 'border-slate-200 bg-slate-50/70 font-semibold text-slate-800 hover:border-brand-teal/60',
                       ].join(' ')}
                     >
                       <input
@@ -516,7 +516,7 @@ export function SettingsPanel({
                     onChange={(event) =>
                       onUpdateSetting('showRating', event.target.checked)
                     }
-                    className="h-3.5 w-3.5 rounded border-slate-300 accent-slate-900"
+                    className="h-3.5 w-3.5 rounded border-slate-300 accent-brand-teal"
                   />
                   <span>Show Star Rating</span>
                 </label>
@@ -543,7 +543,7 @@ export function SettingsPanel({
                     onChange={(event) =>
                       onUpdateSetting('rating', Number.parseFloat(event.target.value))
                     }
-                    className="h-1.5 flex-1 cursor-pointer accent-slate-900"
+                    className="h-1.5 flex-1 cursor-pointer accent-brand-teal"
                   />
                   <input
                     type="number"
@@ -581,7 +581,7 @@ export function SettingsPanel({
                     event.target.value as CropSettings['languageMode']
                   )
                 }
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-brand-navy focus:border-brand-teal focus:outline-none focus:ring-2 focus:ring-brand-teal/20"
               >
                 <option value="auto">Auto by Customer State</option>
                 {languages.map((lang) => (

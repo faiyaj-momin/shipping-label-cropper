@@ -1,0 +1,21 @@
+{
+  "name": "CropLabel — Crop. Customise. Ship.",
+  "short_name": "CropLabel",
+  "description": "Free 100% client-side Meesho & Flipkart A4 to 4×6 thermal shipping label cropper with Multi-SKU sorting and localized rating footers.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F4F8FA",
+  "theme_color": "#0A1445",
+  "icons": [
+    {
+      "src": "/brand/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/brand/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

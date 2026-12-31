@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Scissors, ShieldCheck } from 'lucide-react';
+import { ShieldCheck } from 'lucide-react';
 
 const NAV_ITEMS = [
   { href: '/', label: 'Home' },
@@ -22,21 +22,20 @@ export function SiteHeader() {
   const currentPath = normalizePathname(usePathname());
 
   return (
-    <header className="border-b border-slate-200 bg-white/95 backdrop-blur">
+    <header className="border-b border-slate-200/90 bg-white/95 backdrop-blur">
       <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
         <Link
           href="/"
-          className="inline-flex items-center gap-2.5 text-slate-900 transition-opacity hover:opacity-85"
+          className="inline-flex items-center transition-opacity hover:opacity-90"
         >
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900 text-white shadow-xs">
-            <Scissors className="h-4 w-4" aria-hidden="true" />
-          </span>
-          <span className="leading-tight">
-            <span className="block text-sm font-bold tracking-tight">LabelCropper</span>
-            <span className="hidden text-[11px] font-medium text-slate-500 sm:block">
-              4×6 Thermal PDF Tool
-            </span>
-          </span>
+          <img
+            src="/brand/croplabel-logo-light.png"
+            alt="CropLabel"
+            width={168}
+            height={42}
+            className="h-8 w-auto sm:h-9"
+          />
+          <span className="sr-only">CropLabel — Crop. Customise. Ship.</span>
         </Link>
 
         <nav
@@ -53,8 +52,8 @@ export function SiteHeader() {
                 className={[
                   'rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors sm:text-sm',
                   isActive
-                    ? 'bg-slate-900 text-white'
-                    : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900',
+                    ? 'bg-brand-navy text-white shadow-2xs'
+                    : 'text-brand-navy/80 hover:bg-brand-teal-soft hover:text-brand-navy',
                 ].join(' ')}
               >
                 {item.label}
@@ -63,8 +62,8 @@ export function SiteHeader() {
           })}
         </nav>
 
-        <p className="hidden items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-800 xl:inline-flex">
-          <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+        <p className="hidden items-center gap-1.5 rounded-full border border-brand-teal/35 bg-brand-teal-soft px-2.5 py-1 text-[11px] font-semibold text-brand-navy xl:inline-flex">
+          <ShieldCheck className="h-3.5 w-3.5 text-brand-teal-dark" aria-hidden="true" />
           Zero PDF Uploads
         </p>
       </div>

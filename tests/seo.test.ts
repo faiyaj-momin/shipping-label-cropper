@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  OG_IMAGE_PATH,
   SITE_NAME,
+  SITE_TAGLINE,
   SITE_URL,
   buildFaqJsonLd,
   buildPageMetadata,
@@ -30,6 +32,7 @@ describe('seo helpers', () => {
     });
 
     const expectedUrl = `${SITE_URL}/meesho-label-cropper/`;
+    const expectedOgImage = `${SITE_URL}${OG_IMAGE_PATH}`;
 
     expect(metadata.title).toBe('Meesho 4×6 Thermal Label Cropper');
     expect(metadata.description).toBe(
@@ -43,11 +46,20 @@ describe('seo helpers', () => {
       title: 'Meesho 4×6 Thermal Label Cropper',
       description: 'Crop Meesho A4 shipping labels to 4×6 thermal format in your browser.',
       siteName: SITE_NAME,
+      images: [
+        {
+          url: expectedOgImage,
+          width: 1200,
+          height: 630,
+          alt: `${SITE_NAME} — ${SITE_TAGLINE}`,
+        },
+      ],
     });
     expect(metadata.twitter).toEqual({
       card: 'summary_large_image',
       title: 'Meesho 4×6 Thermal Label Cropper',
       description: 'Crop Meesho A4 shipping labels to 4×6 thermal format in your browser.',
+      images: [expectedOgImage],
     });
   });
 
@@ -71,7 +83,7 @@ describe('seo helpers', () => {
     ];
 
     const jsonLd = buildSoftwareApplicationJsonLd({
-      name: 'LabelCropper',
+      name: 'CropLabel',
       description: 'Free browser-based Meesho and Flipkart 4×6 thermal label cropper.',
       path: '/',
       featureList: features,
@@ -80,7 +92,7 @@ describe('seo helpers', () => {
     expect(jsonLd).toEqual({
       '@context': 'https://schema.org',
       '@type': 'SoftwareApplication',
-      name: 'LabelCropper',
+      name: 'CropLabel',
       description: 'Free browser-based Meesho and Flipkart 4×6 thermal label cropper.',
       url: `${SITE_URL}/`,
       applicationCategory: 'BusinessApplication',

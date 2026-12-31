@@ -444,7 +444,7 @@ export function LabelPreviewGrid({
   return (
     <section aria-label="Label Previews" className="space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-sm font-bold text-slate-900">{previewTitle}</h2>
+        <h2 className="text-sm font-bold text-brand-navy">{previewTitle}</h2>
         <span className="text-xs text-slate-500">
           {settings.paperSize === 'a4-4up'
             ? '4 labels arranged per A4 sheet'
@@ -481,7 +481,7 @@ export function LabelPreviewGrid({
               {/* Card Header Badges */}
               <div className="mb-2.5 flex flex-wrap items-center justify-between gap-1.5">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="rounded bg-slate-900 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                  <span className="rounded bg-brand-navy px-1.5 py-0.5 text-[10px] font-bold text-white">
                     #{index + 1}
                   </span>
                   <span
@@ -511,9 +511,9 @@ export function LabelPreviewGrid({
 
                 <span
                   title={`${stateLabel} → ${fullLangLabel}`}
-                  className="inline-flex max-w-full items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-800"
+                  className="inline-flex max-w-full items-center gap-1 rounded-full border border-brand-teal/35 bg-brand-teal-soft px-2 py-0.5 text-[10px] font-semibold text-brand-navy"
                 >
-                  <MapPin className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                  <MapPin className="h-2.5 w-2.5 shrink-0 text-brand-teal-dark" aria-hidden="true" />
                   <span className="truncate">
                     {stateLabel} → {shortLangLabel}
                   </span>
