@@ -65,7 +65,6 @@ export function LabelCropperWorkspace({
   const sourceFilesRef = useRef<Map<string, ArrayBuffer>>(new Map());
   const fileNamesRef = useRef<Map<string, string>>(new Map());
   const shopNameInputRef = useRef<HTMLInputElement | null>(null);
-  const qrInputRef = useRef<HTMLInputElement | null>(null);
   const uploadCounterRef = useRef(0);
   const activeUploadsRef = useRef(0);
   const reparseSeqRef = useRef(0);
@@ -89,7 +88,6 @@ export function LabelCropperWorkspace({
   const [parseError, setParseError] = useState<string | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
   const [shopNameTouched, setShopNameTouched] = useState(false);
-  const [qrTouched, setQrTouched] = useState(false);
   const [exportAttempted, setExportAttempted] = useState(false);
   const [previewMessageIndex, setPreviewMessageIndex] = useState(0);
 
@@ -150,26 +148,10 @@ export function LabelCropperWorkspace({
     ? (validation.shopNameError ?? null)
     : null;
 
-  const showQrError = Boolean(
-    settings.footerEnabled &&
-      settings.qrEnabled &&
-      validation.qrError &&
-      (qrTouched || exportAttempted)
-  );
-  const qrError = showQrError ? (validation.qrError ?? null) : null;
-
   const handleUpdateSetting = useCallback(
     <K extends keyof typeof settings>(key: K, value: (typeof settings)[K]) => {
       if (key === 'shopName') {
         setShopNameTouched(true);
-        setExportError(null);
-      }
-      if (key === 'qrInput') {
-        setQrTouched(true);
-        setExportError(null);
-      }
-      if (key === 'qrEnabled' && value === false) {
-        setQrTouched(false);
         setExportError(null);
       }
       if (key === 'footerEnabled' && value === false) {
@@ -504,8 +486,6 @@ export function LabelCropperWorkspace({
       setExportError(null);
       if (check.shopNameError) {
         shopNameInputRef.current?.focus();
-      } else if (check.qrError) {
-        qrInputRef.current?.focus();
       }
       return null;
     }
@@ -545,27 +525,6 @@ export function LabelCropperWorkspace({
           language,
           messageIndex: label.messageIndex,
           platform: label.platform,
-          sticker: settings.stickerEnabled
-            ? {
-                enabled: true,
-                mode: settings.stickerMode,
-                presetId: settings.stickerPresetId,
-                customDataUrl: settings.stickerCustomDataUrl,
-                renderStyle: settings.stickerRenderStyle,
-                threshold: settings.stickerThreshold,
-                side: settings.stickerSide,
-                customerState: label.state,
-                seedIndex: label.messageIndex,
-              }
-            : undefined,
-          qr: settings.qrEnabled
-            ? {
-                enabled: true,
-                input: settings.qrInput,
-                caption: settings.qrCaption,
-              }
-            : undefined,
-          promoText: settings.promoText,
         });
         return pngBytes;
       }
@@ -728,7 +687,7 @@ export function LabelCropperWorkspace({
           </h1>
           <p className="mt-1 text-sm text-slate-600">
             Crop A4 labels to 4×6&quot;, 4×4&quot;, or A4 4-up, sort Multi-SKU first,
-            and stamp WhatsApp ASCII stickers, QR codes, and regional rating footers.
+            filter by courier &amp; COD, and stamp regional 5-star rating footers.
           </p>
         </div>
 
@@ -771,9 +730,6 @@ export function LabelCropperWorkspace({
             shopNameError={shopNameError}
             shopNameInputRef={shopNameInputRef}
             onShopNameBlur={() => setShopNameTouched(true)}
-            qrError={qrError}
-            qrInputRef={qrInputRef}
-            onQrInputBlur={() => setQrTouched(true)}
             previewPlatform={previewPlatform}
             previewState={previewState}
             previewMessageIndex={activePreviewMessageIndex}

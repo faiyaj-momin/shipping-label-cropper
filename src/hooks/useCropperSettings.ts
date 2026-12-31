@@ -201,20 +201,16 @@ function sanitizeSettings(raw: unknown): CropSettings {
     footerStyle,
     footerFontSize,
     languageMode,
-    stickerEnabled:
-      typeof candidate.stickerEnabled === 'boolean'
-        ? candidate.stickerEnabled
-        : DEFAULT_CROP_SETTINGS.stickerEnabled,
+    // Sticker, QR Code, and Promo UI features are retired; keep legacy fields sanitized
+    // while forcing dormant flags off so old localStorage state cannot stamp or block export.
+    stickerEnabled: false,
     stickerMode,
     stickerPresetId,
     stickerCustomDataUrl,
     stickerRenderStyle,
     stickerThreshold: parsedThreshold,
     stickerSide,
-    qrEnabled:
-      typeof candidate.qrEnabled === 'boolean'
-        ? candidate.qrEnabled
-        : DEFAULT_CROP_SETTINGS.qrEnabled,
+    qrEnabled: false,
     qrInput:
       typeof candidate.qrInput === 'string'
         ? candidate.qrInput
@@ -223,10 +219,7 @@ function sanitizeSettings(raw: unknown): CropSettings {
       typeof candidate.qrCaption === 'string'
         ? candidate.qrCaption
         : DEFAULT_CROP_SETTINGS.qrCaption,
-    promoText:
-      typeof candidate.promoText === 'string'
-        ? candidate.promoText
-        : DEFAULT_CROP_SETTINGS.promoText,
+    promoText: '',
   };
 }
 
